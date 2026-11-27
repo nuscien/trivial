@@ -169,7 +169,7 @@ public class Point3D<TUnit> : ThreeElements<TUnit>, IEquatable<Point3D<TUnit>>, 
 /// The point of 3D (stereoscophic) mathematics coordinate.
 /// </summary>
 [JsonConverter(typeof(DoublePoint3DConverter))]
-public sealed class DoublePoint3D : Point3D<double>, IAdditionCapable<DoublePoint3D>, ISubtractionCapable<DoublePoint3D>, INegationCapable<DoublePoint3D>, IEquatable<Vector3>, IEquatable<Point3D<double>>, IEquatable<Point3D<float>>, IEquatable<Point3D<int>>, IJsonObjectHost
+public sealed class DoublePoint3D : Point3D<double>, IEquatable<Vector3>, IEquatable<Point3D<double>>, IEquatable<Point3D<float>>, IEquatable<Point3D<int>>, IJsonObjectHost
 #if !NETFRAMEWORK
     , IAdditionOperators<DoublePoint3D, DoublePoint3D, DoublePoint3D>, ISubtractionOperators<DoublePoint3D, DoublePoint3D, DoublePoint3D>, IUnaryNegationOperators<DoublePoint3D, DoublePoint3D>
 #endif
@@ -409,7 +409,7 @@ public sealed class DoublePoint3D : Point3D<double>, IAdditionCapable<DoublePoin
 /// The point of 3D (stereoscophic) integer coordinate.
 /// </summary>
 [JsonConverter(typeof(IntPoint3DConverter))]
-public sealed class IntPoint3D : Point3D<int>, IAdditionCapable<IntPoint3D>, ISubtractionCapable<IntPoint3D>, INegationCapable<IntPoint3D>, IEquatable<Point3D<int>>, IJsonObjectHost
+public sealed class IntPoint3D : Point3D<int>, IEquatable<Point3D<int>>, IJsonObjectHost
 #if !NETFRAMEWORK
     , IAdditionOperators<IntPoint3D, IntPoint3D, IntPoint3D>, ISubtractionOperators<IntPoint3D, IntPoint3D, IntPoint3D>, IUnaryNegationOperators<IntPoint3D, IntPoint3D>
 #endif

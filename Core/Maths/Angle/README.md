@@ -12,7 +12,7 @@ This module provides a unified representation of angles, angle arithmetic, bound
 - `Angle`: An immutable value type suitable for representing and passing angles. Its properties are read-only; modifications and arithmetic produce a new `Angle`.
 - `Angle.Model`: A mutable reference type. Update an angle through its `Degree`, `Arcminute`, `Arcsecond`, or `Degrees` property, and optionally provide boundary options when constructing it.
 
-`Degree` is the integer degree component; `Arcminute` and `Arcsecond` are the arcminute and arcsecond components. 60 arcseconds make 1 arcminute, and 60 arcminutes make 1 degree. `Degrees` is the signed total in degrees. Both concrete types also provide values such as `AbsDegrees`, `Radians`, `RadiansWithoutPi`, `Turns`, and `Grads`. Radians are calculated as `Degrees / 180 * π`, while `RadiansWithoutPi` is `Degrees / 180`.
+`Degree` is the integer degree component; `Arcminute` and `Arcsecond` are nonnegative magnitude components. 60 arcseconds make 1 arcminute, and 60 arcminutes make 1 degree. `Degrees` is the signed total in degrees; use `IsNegative` to distinguish negative values between -1° and 0°, whose `Degree` is zero. In a component constructor, the first nonzero component supplies the sign, so `new Angle(-12, 30, 0)` is -12.5°. Both concrete types also provide values such as `AbsDegrees`, `Radians`, `RadiansWithoutPi`, `Turns`, and `Grads`. Radians are calculated as `Degrees / 180 * π`, while `RadiansWithoutPi` is `Degrees / 180`.
 
 ## Creation, Parsing, and Arithmetic
 
@@ -44,7 +44,7 @@ For example, the following normalizes 370° using cyclic boundaries:
 
 ```csharp
 var boundary = new Angle.BoundaryOptions(360, false, Angle.RectifyModes.Cycle);
-var normalized = new Angle(370, boundary);
+var normalized = new Angle(370d, boundary);
 ```
 
 `Angle.Model` accepts the same options through its constructor. If no boundary options are provided, no range correction is performed.

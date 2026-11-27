@@ -16,7 +16,7 @@ namespace Trivial.Maths;
 /// <summary>
 /// The struct of degree (angle).
 /// </summary>
-public partial struct Angle : IComparable, IComparable<IAngle>, IEquatable<IAngle>, IComparable<double>, IEquatable<double>, IComparable<int>, IEquatable<int>, IAdvancedAdditionCapable<Angle>
+public partial struct Angle : IComparable, IComparable<IAngle>, IEquatable<IAngle>, IComparable<double>, IEquatable<double>, IComparable<int>, IEquatable<int>
 {
     /// <summary>
     /// The modes to rectify.

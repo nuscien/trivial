@@ -22,51 +22,6 @@ namespace Trivial.Maths;
 public static partial class Arithmetic
 {
     /// <summary>
-    /// Minuses from leftValue to rightValue.
-    /// leftValue - rightValue
-    /// </summary>
-    /// <typeparam name="T">The type of value.</typeparam>
-    /// <param name="leftValue">The left value to minus.</param>
-    /// <param name="rightValue">The right value to be minused.</param>
-    /// <returns>A result after leftValue minus rightValue.</returns>
-    public static T Minus<T>(IAdditionCapable<T> leftValue, INegationCapable<T> rightValue)
-    {
-        if (leftValue is null) throw ObjectConvert.ArgumentNull(nameof(leftValue));
-        if (rightValue is null) throw ObjectConvert.ArgumentNull(nameof(rightValue));
-        return leftValue.Plus(rightValue.Negate());
-    }
-
-    /// <summary>
-    /// Minuses from leftValue to rightValue.
-    /// leftValue - rightValue
-    /// </summary>
-    /// <typeparam name="T">The type of value.</typeparam>
-    /// <param name="leftValue">The left value to minus.</param>
-    /// <param name="rightValue">The right value to be minused.</param>
-    /// <returns>A result after leftValue minus rightValue.</returns>
-    public static T Minus<T>(ISubtractionCapable<T> leftValue, T rightValue)
-    {
-        if (leftValue is null) throw ObjectConvert.ArgumentNull(nameof(leftValue));
-        if (rightValue == null) throw ObjectConvert.ArgumentNull(nameof(rightValue));
-        return leftValue.Minus(rightValue);
-    }
-
-    /// <summary>
-    /// Pluses from leftValue to rightValue.
-    /// leftValue + rightValue
-    /// </summary>
-    /// <typeparam name="T">The type of value.</typeparam>
-    /// <param name="leftValue">The left value to plus.</param>
-    /// <param name="rightValue">The right value to be plused.</param>
-    /// <returns>A result after leftValue plus rightValue.</returns>
-    public static T Plus<T>(IAdditionCapable<T> leftValue, T rightValue)
-    {
-        if (leftValue is null) throw ObjectConvert.ArgumentNull(nameof(leftValue));
-        if (rightValue == null) throw ObjectConvert.ArgumentNull(nameof(rightValue));
-        return leftValue.Plus(rightValue);
-    }
-
-    /// <summary>
     /// Compares two values.
     /// </summary>
     /// <param name="leftValue">The left value.</param>

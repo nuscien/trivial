@@ -33,7 +33,7 @@ public interface IJsonNumberNode : IJsonValueNode, IEquatable<IJsonNumberNode>, 
 /// </summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(JsonValueNodeConverter.IntegerConverter))]
 [Guid("46D19567-7B97-42B8-9BC5-01CFB01E320B")]
-public sealed class JsonIntegerNode : BaseJsonValueNode<long>, IObjectRef<int>, IObjectRef<decimal>, IObjectRef<float>, IObjectRef<double>, IJsonNumberNode, IComparable<JsonIntegerNode>, IComparable<JsonDoubleNode>, IComparable<uint>, IComparable<int>, IComparable<long>, IComparable<double>, IComparable<float>, IEquatable<uint>, IEquatable<int>, IEquatable<float>, IEquatable<double>, IFormattable, IConvertible, IAdvancedAdditionCapable<JsonIntegerNode>
+public sealed class JsonIntegerNode : BaseJsonValueNode<long>, IObjectRef<int>, IObjectRef<decimal>, IObjectRef<float>, IObjectRef<double>, IJsonNumberNode, IComparable<JsonIntegerNode>, IComparable<JsonDoubleNode>, IComparable<uint>, IComparable<int>, IComparable<long>, IComparable<double>, IComparable<float>, IEquatable<uint>, IEquatable<int>, IEquatable<float>, IEquatable<double>, IFormattable, IConvertible
 #if !NETFRAMEWORK
     , IParsable<JsonIntegerNode>, IUnaryNegationOperators<JsonIntegerNode, JsonIntegerNode>, IAdditionOperators<JsonIntegerNode, IJsonValueNode<long>, JsonIntegerNode>, IAdditionOperators<JsonIntegerNode, IJsonValueNode<int>, JsonIntegerNode>, IAdditionOperators<JsonIntegerNode, long, JsonIntegerNode>, IAdditionOperators<JsonIntegerNode, int, JsonIntegerNode>, ISubtractionOperators<JsonIntegerNode, IJsonValueNode<long>, JsonIntegerNode>, ISubtractionOperators<JsonIntegerNode, IJsonValueNode<int>, JsonIntegerNode>, ISubtractionOperators<JsonIntegerNode, long, JsonIntegerNode>, ISubtractionOperators<JsonIntegerNode, int, JsonIntegerNode>
 #endif
@@ -199,12 +199,6 @@ public sealed class JsonIntegerNode : BaseJsonValueNode<long>, IObjectRef<int>, 
     /// </summary>
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     public bool IsNegative => Value < 0;
-
-    /// <summary>
-    /// Gets a value indicating whether the current value is zero.
-    /// </summary>
-    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
-    bool IAdvancedAdditionCapable<JsonIntegerNode>.IsZero => Value == 0L;
 
     /// <summary>
     /// Gets the source value.
@@ -855,13 +849,6 @@ public sealed class JsonIntegerNode : BaseJsonValueNode<long>, IObjectRef<int>, 
 
     long IConvertible.ToInt64(IFormatProvider provider)
         => Value;
-
-    /// <summary>
-    /// Creates an element descibed zero.
-    /// </summary>
-    /// <returns>An JSON number node about zero.</returns>
-    JsonIntegerNode IAdvancedAdditionCapable<JsonIntegerNode>.GetElementZero()
-        => Value == 0L ? this : new(0L);
 
     /// <summary>
     /// Pluses another value to return.
@@ -1579,7 +1566,7 @@ public sealed class JsonIntegerNode : BaseJsonValueNode<long>, IObjectRef<int>, 
 /// </summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(JsonValueNodeConverter.DoubleConverter))]
 [Guid("25098B53-EC11-48E1-A8FD-AFB685C38BA9")]
-public sealed class JsonDoubleNode : BaseJsonValueNode<double>, IObjectRef<float>, IJsonNumberNode, IComparable<JsonIntegerNode>, IComparable<JsonDoubleNode>, IComparable<JsonDecimalNode>, IComparable<uint>, IComparable<int>, IComparable<long>, IComparable<double>, IComparable<float>, IComparable<decimal>, IEquatable<uint>, IEquatable<int>, IEquatable<long>, IEquatable<float>, IEquatable<decimal>, IFormattable, IConvertible, IAdvancedAdditionCapable<JsonDoubleNode>
+public sealed class JsonDoubleNode : BaseJsonValueNode<double>, IObjectRef<float>, IJsonNumberNode, IComparable<JsonIntegerNode>, IComparable<JsonDoubleNode>, IComparable<JsonDecimalNode>, IComparable<uint>, IComparable<int>, IComparable<long>, IComparable<double>, IComparable<float>, IComparable<decimal>, IEquatable<uint>, IEquatable<int>, IEquatable<long>, IEquatable<float>, IEquatable<decimal>, IFormattable, IConvertible
 #if !NETFRAMEWORK
     , IParsable<JsonDoubleNode>, IUnaryNegationOperators<JsonDoubleNode, JsonDoubleNode>, IAdditionOperators<JsonDoubleNode, IJsonValueNode<double>, JsonDoubleNode>, IAdditionOperators<JsonDoubleNode, IJsonValueNode<float>, JsonDoubleNode>, IAdditionOperators<JsonDoubleNode, double, JsonDoubleNode>, ISubtractionOperators<JsonDoubleNode, IJsonValueNode<double>, JsonDoubleNode>, ISubtractionOperators<JsonDoubleNode, IJsonValueNode<float>, JsonDoubleNode>, ISubtractionOperators<JsonDoubleNode, double, JsonDoubleNode>
 #endif
@@ -1786,12 +1773,6 @@ public sealed class JsonDoubleNode : BaseJsonValueNode<double>, IObjectRef<float
     /// </summary>
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     public bool IsNegative => Value < 0d;
-
-    /// <summary>
-    /// Gets a value indicating whether the current value is zero.
-    /// </summary>
-    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
-    bool IAdvancedAdditionCapable<JsonDoubleNode>.IsZero => Value == 0d;
 
     /// <summary>
     /// Gets the source value.
@@ -2523,13 +2504,6 @@ public sealed class JsonDoubleNode : BaseJsonValueNode<double>, IObjectRef<float
         => Value;
 
     /// <summary>
-    /// Creates an element descibed zero.
-    /// </summary>
-    /// <returns>An JSON number node about zero.</returns>
-    JsonDoubleNode IAdvancedAdditionCapable<JsonDoubleNode>.GetElementZero()
-        => Value == 0L ? this : new(0d);
-
-    /// <summary>
     /// Pluses another value to return.
     /// </summary>
     /// <param name="value">A given value to be added.</param>
@@ -3217,7 +3191,7 @@ public sealed class JsonDoubleNode : BaseJsonValueNode<double>, IObjectRef<float
 /// </summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(JsonValueNodeConverter.DecimalConverter))]
 [Guid("2DE9E34B-A394-4BF7-B814-2A6765420E05")]
-public sealed class JsonDecimalNode : BaseJsonValueNode<decimal>, IObjectRef<double>, IJsonNumberNode, IComparable<JsonIntegerNode>, IComparable<JsonDoubleNode>, IComparable<JsonDecimalNode>, IComparable<uint>, IComparable<int>, IComparable<long>, IComparable<double>, IComparable<float>, IComparable<decimal>, IEquatable<uint>, IEquatable<int>, IEquatable<long>, IEquatable<double>, IEquatable<float>, IFormattable, IConvertible, IAdvancedAdditionCapable<JsonDecimalNode>
+public sealed class JsonDecimalNode : BaseJsonValueNode<decimal>, IObjectRef<double>, IJsonNumberNode, IComparable<JsonIntegerNode>, IComparable<JsonDoubleNode>, IComparable<JsonDecimalNode>, IComparable<uint>, IComparable<int>, IComparable<long>, IComparable<double>, IComparable<float>, IComparable<decimal>, IEquatable<uint>, IEquatable<int>, IEquatable<long>, IEquatable<double>, IEquatable<float>, IFormattable, IConvertible
 #if !NETFRAMEWORK
     , IParsable<JsonDecimalNode>, IUnaryNegationOperators<JsonDecimalNode, JsonDecimalNode>, IAdditionOperators<JsonDecimalNode, IJsonValueNode<decimal>, JsonDecimalNode>, IAdditionOperators<JsonDecimalNode, decimal, JsonDecimalNode>, ISubtractionOperators<JsonDecimalNode, IJsonValueNode<decimal>, JsonDecimalNode>, ISubtractionOperators<JsonDecimalNode, decimal, JsonDecimalNode>
 #endif
@@ -3457,12 +3431,6 @@ public sealed class JsonDecimalNode : BaseJsonValueNode<decimal>, IObjectRef<dou
     /// </summary>
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     public bool IsNegative => Value < decimal.Zero;
-
-    /// <summary>
-    /// Gets a value indicating whether the current value is zero.
-    /// </summary>
-    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
-    bool IAdvancedAdditionCapable<JsonDecimalNode>.IsZero => Value == decimal.Zero;
 
     /// <summary>
     /// Gets the source value.
@@ -4187,13 +4155,6 @@ public sealed class JsonDecimalNode : BaseJsonValueNode<decimal>, IObjectRef<dou
 
     decimal IConvertible.ToDecimal(IFormatProvider provider)
         => Value;
-
-    /// <summary>
-    /// Creates an element descibed zero.
-    /// </summary>
-    /// <returns>An JSON number node about zero.</returns>
-    JsonDecimalNode IAdvancedAdditionCapable<JsonDecimalNode>.GetElementZero()
-        => Value == decimal.Zero ? this : new(decimal.Zero);
 
     /// <summary>
     /// Pluses another value to return.

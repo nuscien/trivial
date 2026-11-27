@@ -117,7 +117,7 @@ public class Point1D<TUnit> : SingleElement<TUnit>, IEquatable<Point1D<TUnit>>, 
 /// The point of 1D (line) mathematics coordinate.
 /// </summary>
 [JsonConverter(typeof(DoublePoint1DConverter))]
-public sealed class DoublePoint1D : Point1D<double>, IAdvancedAdditionCapable<DoublePoint1D>, IEquatable<Point1D<float>>, IEquatable<Point1D<int>>, IEquatable<float>, IEquatable<int>, IComparable<Point1D<double>>, IComparable<Point1D<float>>, IComparable<Point1D<int>>, IComparable<double>, IComparable<float>, IComparable<int>, IJsonObjectHost
+public sealed class DoublePoint1D : Point1D<double>, IEquatable<Point1D<float>>, IEquatable<Point1D<int>>, IEquatable<float>, IEquatable<int>, IComparable<Point1D<double>>, IComparable<Point1D<float>>, IComparable<Point1D<int>>, IComparable<double>, IComparable<float>, IComparable<int>, IJsonObjectHost
 #if !NETFRAMEWORK
     , IAdditionOperators<DoublePoint1D, DoublePoint1D, DoublePoint1D>, ISubtractionOperators<DoublePoint1D, DoublePoint1D, DoublePoint1D>, IUnaryNegationOperators<DoublePoint1D, DoublePoint1D>, IParsable<DoublePoint1D>
 #endif
@@ -527,7 +527,7 @@ public sealed class DoublePoint1D : Point1D<double>, IAdvancedAdditionCapable<Do
 /// The point of 1D (line) integer coordinate.
 /// </summary>
 [JsonConverter(typeof(IntPoint1DConverter))]
-public sealed class IntPoint1D : Point1D<int>, IAdvancedAdditionCapable<IntPoint1D>, IComparable<Point1D<double>>, IComparable<Point1D<int>>, IComparable<double>, IComparable<int>, IJsonObjectHost
+public sealed class IntPoint1D : Point1D<int>, IComparable<Point1D<double>>, IComparable<Point1D<int>>, IComparable<double>, IComparable<int>, IJsonObjectHost
 #if !NETFRAMEWORK
     , IAdditionOperators<IntPoint1D, IntPoint1D, IntPoint1D>, ISubtractionOperators<IntPoint1D, IntPoint1D, IntPoint1D>, IUnaryNegationOperators<IntPoint1D, IntPoint1D>, IParsable<IntPoint1D>
 #endif
@@ -632,14 +632,6 @@ public sealed class IntPoint1D : Point1D<int>, IAdvancedAdditionCapable<IntPoint
     /// <returns>A new object that is a copy of this instance.</returns>
     public override object Clone()
         => new IntPoint1D(X);
-
-    /// <summary>
-    /// Gets a unit element for addition and subtraction.
-    /// 0
-    /// </summary>
-    /// <returns>An element zero for the value.</returns>
-    IntPoint1D IAdvancedAdditionCapable<IntPoint1D>.GetElementZero()
-        => new(0);
 
     /// <summary>
     /// Compares the current object with another object of the same type.

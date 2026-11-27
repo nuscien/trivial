@@ -107,6 +107,7 @@ namespace Trivial.Geography
             longitude.Degree = 720;
             Assert.AreEqual(0.3, longitude.Degrees, delta);
             Assert.AreEqual(Longitudes.East, longitude.Type);
+            longitude.Arcsecond = 0;
             longitude.Arcminute = 0;
             Assert.AreEqual(0, longitude.Degrees, delta);
             Assert.AreEqual(Longitudes.PrimeMeridian, longitude.Type);
@@ -199,7 +200,7 @@ namespace Trivial.Geography
             latitude.Arcminute = 18;
             latitude.Degree = 180;
             Assert.AreEqual(0.3, latitude.Degrees, delta);
-            Assert.AreEqual(Latitudes.South, latitude.Type);
+            Assert.AreEqual(Latitudes.North, latitude.Type);
             latitude.Arcminute = 0;
             Assert.AreEqual(0, latitude.Degrees, delta);
             Assert.AreEqual(Latitudes.Equator, latitude.Type);
@@ -246,10 +247,11 @@ namespace Trivial.Geography
             Assert.AreEqual(-12, south.AbsDegree);
             Assert.AreEqual(30, south.Arcminute);
             Assert.AreEqual(15, south.Arcsecond, delta);
-            Assert.IsTrue(south.Equals(new Latitude.Model(-12.5041666667)));
+            Assert.IsTrue(south.Equals(new Latitude.Model(south.Degrees)));
+            Assert.IsFalse(south.Equals(new Latitude.Model(-12.5041666667)));
             Assert.IsFalse(south.Equals(null));
             Assert.IsFalse(south.Equals("latitude"));
-            Assert.AreEqual(south.GetHashCode(), new Latitude(-12.5041666667).GetHashCode());
+            Assert.AreEqual(south.GetHashCode(), new Latitude(south.Degrees).GetHashCode());
 
             Latitude.Model model = south;
             Assert.AreEqual(south.Degrees, model.Degrees, delta);
@@ -268,6 +270,98 @@ namespace Trivial.Geography
             Latitude fromNullModel = (Latitude)(Latitude.Model)null;
             Assert.AreEqual(0, fromNullModel.Degrees, delta);
             Assert.IsTrue(north != south);
+        }
+
+        [TestMethod]
+        public void TestSubdegreeDirectionsAndCloning()
+        {
+            var south = new Latitude(Latitudes.South, 0, 30, 0);
+            Assert.AreEqual(-0.5, south.Degrees, delta);
+            Assert.AreEqual(Latitudes.South, new Latitude(new Angle(-0.5)).Type);
+            var latitude = new Latitude.Model(-0.5);
+            Assert.AreEqual(-0.5, latitude.Clone().Degrees, delta);
+            latitude.Type = Latitudes.North;
+            Assert.AreEqual(0.5, latitude.Degrees, delta);
+            latitude.Type = Latitudes.South;
+            Assert.AreEqual(-0.5, latitude.Degrees, delta);
+
+            var west = new Longitude(Longitudes.West, 0, 30);
+            Assert.AreEqual(-0.5, west.Degrees, delta);
+            Assert.AreEqual(Longitudes.West, new Longitude(new Angle(-0.5)).Type);
+            var longitude = new Longitude.Model(-0.5);
+            Assert.AreEqual(-0.5, longitude.Clone().Degrees, delta);
+            longitude.Type = Longitudes.East;
+            Assert.AreEqual(0.5, longitude.Degrees, delta);
+            longitude.Type = Longitudes.West;
+            Assert.AreEqual(-0.5, longitude.Degrees, delta);
+
+            var precise = -0.123456789012345;
+            Assert.AreEqual(precise, new Latitude(precise).Degrees);
+            Assert.AreEqual(precise, new Longitude(precise).Degrees);
+            Assert.AreEqual(precise, new Latitude.Model(precise).Clone().Degrees);
+            Assert.AreEqual(precise, new Longitude.Model(precise).Clone().Degrees);
+            Assert.AreEqual(Longitudes.CalendarLine, new Longitude(Longitudes.West, 180, 0).Type);
+            Assert.AreEqual(-12.5, new Longitude(Longitudes.West, 12, 30).Degrees, delta);
+            var celestial = new Longitude.Model(true, 270.5).Clone();
+            Assert.IsTrue(celestial.IsCelestial);
+            Assert.AreEqual(270.5, celestial.Degrees, delta);
+        }
+
+        [TestMethod]
+        public void TestLongitudeModeSwitchAndBoundaries()
+        {
+            var cases = new[]
+            {
+                (ordinary: -180d, celestial: 180d, type: Longitudes.CalendarLine),
+                (ordinary: -90.5d, celestial: 269.5d, type: Longitudes.West),
+                (ordinary: -0.5d, celestial: 359.5d, type: Longitudes.West),
+                (ordinary: 0d, celestial: 0d, type: Longitudes.PrimeMeridian),
+                (ordinary: 90.5d, celestial: 90.5d, type: Longitudes.East),
+                (ordinary: 180d, celestial: 180d, type: Longitudes.CalendarLine)
+            };
+            foreach (var item in cases)
+            {
+                var model = new Longitude.Model(item.ordinary);
+                model.IsCelestial = true;
+                Assert.AreEqual(item.celestial, model.Degrees, delta);
+                Assert.AreEqual(item.type, model.Type);
+                Assert.AreSame(Longitude.CelestialBoundaryOptions, model.Boundary);
+                model.IsCelestial = true;
+                Assert.AreEqual(item.celestial, model.Degrees, delta);
+
+                var clone = model.Clone();
+                Assert.IsTrue(clone.IsCelestial);
+                Assert.AreEqual(item.celestial, clone.Degrees, delta);
+                Assert.AreSame(Longitude.CelestialBoundaryOptions, clone.Boundary);
+
+                model.IsCelestial = false;
+                var ordinary = item.ordinary == -180 ? 180 : item.ordinary;
+                Assert.AreEqual(ordinary, model.Degrees, delta);
+                Assert.AreEqual(item.type, model.Type);
+                Assert.AreSame(Longitude.BoundaryOptions, model.Boundary);
+                model.IsCelestial = false;
+                Assert.AreEqual(ordinary, model.Degrees, delta);
+            }
+
+            var longitude = new Longitude.Model(-90);
+            longitude.IsCelestial = true;
+            longitude.Degrees = -10;
+            Assert.AreEqual(350, longitude.Degrees, delta);
+            Assert.AreEqual(Longitudes.West, longitude.Type);
+            longitude.Degree = 370;
+            Assert.AreEqual(10, longitude.Degrees, delta);
+            longitude.IsCelestial = false;
+            longitude.Degrees = 270;
+            Assert.AreEqual(-90, longitude.Degrees, delta);
+            Assert.AreEqual(Longitudes.West, longitude.Type);
+            longitude.Degree = 190;
+            Assert.AreEqual(-170, longitude.Degrees, delta);
+
+            var constructedCelestial = new Longitude.Model(true, 270);
+            constructedCelestial.IsCelestial = false;
+            Assert.AreEqual(-90, constructedCelestial.Degrees, delta);
+            Assert.AreEqual(Longitudes.West, constructedCelestial.Type);
+            Assert.AreSame(Longitude.BoundaryOptions, constructedCelestial.Boundary);
         }
 
         [TestMethod]
@@ -291,8 +385,8 @@ namespace Trivial.Geography
             Assert.AreEqual(Longitudes.West, celestial.Type);
             var celestialModel = new Longitude.Model(true, 270);
             celestialModel.IsCelestial = false;
-            Assert.AreEqual(270, celestialModel.Degrees, delta);
-            Assert.AreEqual(Longitudes.East, celestialModel.Type);
+            Assert.AreEqual(-90, celestialModel.Degrees, delta);
+            Assert.AreEqual(Longitudes.West, celestialModel.Type);
             celestialModel.IsCelestial = true;
             Assert.AreEqual(270, celestialModel.Degrees, delta);
             celestialModel.Type = Longitudes.East;
@@ -309,8 +403,8 @@ namespace Trivial.Geography
             Assert.IsNotNull(clone);
             Assert.AreNotSame(model, clone);
             model.IsCelestial = true;
-            Assert.AreEqual(-12.5, model.Degrees, delta);
-            Assert.AreEqual(Longitudes.East, model.Type);
+            Assert.AreEqual(347.5, model.Degrees, delta);
+            Assert.AreEqual(Longitudes.West, model.Type);
             model.Type = Longitudes.PrimeMeridian;
             Assert.AreEqual(Longitudes.PrimeMeridian, model.Type);
 

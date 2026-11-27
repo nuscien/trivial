@@ -21,19 +21,19 @@ public static class AngleExtensions
     /// Gets a value indicating whether the angle is an acute angle.
     /// </summary>
     public static bool IsAcute(this IAngle angle)
-        => angle.Degree < 90 && angle.Degree >= 0;
+        => angle.Degrees < 90 && angle.Degrees >= 0;
 
     /// <summary>
     /// Gets a value indicating whether the angle is a right angle.
     /// </summary>
     public static bool IsRight(this IAngle angle)
-        => angle.Arcsecond.Equals(0) && angle.Arcminute == 0 && angle.Degree == 90;
+        => angle.Degrees == 90;
 
     /// <summary>
     /// Gets a value indicating whether the angle is an oblique angle.
     /// </summary>
     public static bool IsOblique(this IAngle angle)
-        => !angle.Arcsecond.Equals(0) || angle.Arcminute != 0 || angle.Degree % 90 != 0;
+        => angle.Degrees % 90 != 0;
 
     /// <summary>
     /// Gets a value indicating whether the angle is an obtuse angle.
@@ -52,8 +52,8 @@ public static class AngleExtensions
     /// </summary>
     public static bool LessThanRound(this IAngle angle)
     {
-        var degree = angle.Degree;
-        return degree < 360 && degree >= 0;
+        var degrees = angle.Degrees;
+        return degrees < 360 && degrees >= 0;
     }
 
     /// <summary>
@@ -104,9 +104,9 @@ public static class AngleExtensions
     /// <returns>A System.String containing this angle.</returns>
     public static string ToAbsAngleString(this IAngle angle)
     {
-        var degree = angle.Degree;
-        var minute = angle.Arcminute;
-        var second = angle.Arcsecond;
+        var degree = Math.Abs((long)angle.Degree);
+        var minute = Math.Abs((long)angle.Arcminute);
+        var second = Math.Abs(angle.Arcsecond);
         if (second == 0)
         {
             if (minute == 0)

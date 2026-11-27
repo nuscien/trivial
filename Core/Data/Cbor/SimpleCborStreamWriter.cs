@@ -9,7 +9,7 @@ using System.Text;
 namespace Trivial.Data;
 
 /// <summary>
-/// Writes one CBOR data item to a writable stream without buffering containers.
+/// Writes one CBOR (Concise Binary Object Representation) data item to a writable stream without buffering containers.
 /// <para>
 /// This class is obsolete and will be removed in a future version. Use the CborWriter class in .NET instead.
 /// </para>
@@ -22,6 +22,9 @@ namespace Trivial.Data;
 [Guid("594FB659-B043-4B23-9C42-56A49B1F3D80")]
 public sealed class SimpleCborStreamWriter
 {
+    /// <summary>
+    /// The content type of Cbor (Concise Binary Object Representation).
+    /// </summary>
     public const string Mime = "application/cbor";
 
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);

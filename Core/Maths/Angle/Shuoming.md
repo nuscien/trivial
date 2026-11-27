@@ -12,7 +12,7 @@
 - `Angle`：不可变值类型。适合表示和传递角度；属性为只读，修改或运算会产生新的 `Angle`。
 - `Angle.Model`：可变引用类型。可通过 `Degree`、`Arcminute`、`Arcsecond` 或 `Degrees` 属性更新角度，并可在构造时附加边界选项。
 
-`Degree` 是整数度分量，`Arcminute` 是角分，`Arcsecond` 是角秒；60 角秒为 1 角分，60 角分为 1 度。`Degrees` 是带符号的总度数。两种具体类型还提供 `AbsDegrees`、`Radians`、`RadiansWithoutPi`、`Turns` 和 `Grads` 等读数；其中弧度为 `Degrees / 180 * π`，`RadiansWithoutPi` 为 `Degrees / 180`。
+`Degree` 是整数度分量，`Arcminute` 和 `Arcsecond` 分别是非负的角分和角秒分量；60 角秒为 1 角分，60 角分为 1 度。`Degrees` 是带符号的总度数；对于 -1° 到 0° 之间的负角，`Degree` 为零，可使用 `IsNegative` 判断符号。分量构造时以第一个非零分量确定符号，例如 `new Angle(-12, 30, 0)` 表示 -12.5°。两种具体类型还提供 `AbsDegrees`、`Radians`、`RadiansWithoutPi`、`Turns` 和 `Grads` 等读数；其中弧度为 `Degrees / 180 * π`，`RadiansWithoutPi` 为 `Degrees / 180`。
 
 ## 创建、解析与运算
 
@@ -44,7 +44,7 @@ editable.Arcminute = 45;
 
 ```csharp
 var boundary = new Angle.BoundaryOptions(360, false, Angle.RectifyModes.Cycle);
-var normalized = new Angle(370, boundary);
+var normalized = new Angle(370d, boundary);
 ```
 
 `Angle.Model` 可通过构造函数接收相同的选项。未提供边界选项时，不执行范围修正。

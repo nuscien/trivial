@@ -103,7 +103,7 @@ public struct Latitude : IEquatable<Latitude>
             get
             {
                 if (IsZero) return Latitudes.Equator;
-                return Positive ? Latitudes.North : Latitudes.South;
+                return IsPositive ? Latitudes.North : Latitudes.South;
             }
 
             set
@@ -114,10 +114,10 @@ public struct Latitude : IEquatable<Latitude>
                         Degrees = 0;
                         break;
                     case Latitudes.North:
-                        if (IsNegative) Degree = -Degree;
+                        if (IsNegative) IsPositive = true;
                         break;
                     case Latitudes.South:
-                        if (Positive) Degree = -Degree;
+                        if (IsPositive) IsPositive = false;
                         break;
                 }
             }
@@ -153,7 +153,7 @@ public struct Latitude : IEquatable<Latitude>
         public override string ToString()
         {
             if (IsZero) return Numbers.NumberZero + Angle.Symbols.DegreeUnit;
-            return this.ToAbsAngleString() + (Positive ? "N" : "S");
+            return this.ToAbsAngleString() + (IsPositive ? "N" : "S");
         }
 
         /// <summary>
@@ -161,7 +161,7 @@ public struct Latitude : IEquatable<Latitude>
         /// </summary>
         /// <returns>The object copied from this instance.</returns>
         public new Model Clone()
-            => new(Degree, Arcminute, Arcsecond);
+            => new(Degrees);
 
         /// <summary>
         /// Clones an object.
@@ -248,19 +248,15 @@ public struct Latitude : IEquatable<Latitude>
     public Latitude(Latitudes type, int degree, int minute, float second)
     {
         Type = type;
-        switch (type)
+        if (type == Latitudes.Equator)
         {
-            case Latitudes.South:
-                degree = -degree;
-                break;
-            case Latitudes.Equator:
-                Value = new Angle(0, 0, 0);
-                return;
-            default:
-                break;
+            Value = new Angle(0, 0, 0);
+            return;
         }
 
-        Value = new Angle(degree, minute, second, BoundaryOptions);
+        var magnitude = Math.Abs(Angle.GetDegrees(degree, minute, second));
+        Value = new Angle(type == Latitudes.South ? -magnitude : magnitude, BoundaryOptions);
+        Type = Value.Degrees > 0 ? Latitudes.North : Value.Degrees < 0 ? Latitudes.South : Latitudes.Equator;
     }
 
     /// <summary>
@@ -290,8 +286,10 @@ public struct Latitude : IEquatable<Latitude>
     /// Initializes a new instance of the Latitude struct.
     /// </summary>
     /// <param name="angle">The angle.</param>
-    public Latitude(Angle angle) : this(angle.Degree, angle.Arcminute, angle.Arcsecond)
+    public Latitude(Angle angle)
     {
+        Value = new Angle(angle.Degrees, BoundaryOptions);
+        Type = Value.Degrees > 0 ? Latitudes.North : Value.Degrees < 0 ? Latitudes.South : Latitudes.Equator;
     }
 
     /// <summary>
@@ -382,7 +380,7 @@ public struct Latitude : IEquatable<Latitude>
     public override string ToString()
     {
         if (Value.IsZero) return Numbers.NumberZero + Angle.Symbols.DegreeUnit;
-        return Value.ToAbsAngleString() + (Value.Positive ? "N" : "S");
+        return Value.ToAbsAngleString() + (Value.IsPositive ? "N" : "S");
     }
 
     /// <summary>
@@ -529,7 +527,8 @@ public struct Longitude : IEquatable<Longitude>
         }
 
         /// <summary>
-        /// Gets a value indicating wether it is celestial longitude.
+        /// Gets or sets whether this uses celestial longitude (0 to 360 degrees) instead of
+        /// ordinary longitude (-180 to 180 degrees). Switching preserves the represented position.
         /// </summary>
         public bool IsCelestial
         {
@@ -542,6 +541,7 @@ public struct Longitude : IEquatable<Longitude>
             {
                 if (value == celestial) return;
                 var degrees = Degrees;
+                Boundary = value ? CelestialBoundaryOptions : BoundaryOptions;
                 celestial = value;
                 if (value)
                 {
@@ -585,7 +585,7 @@ public struct Longitude : IEquatable<Longitude>
                             break;
                         }
                         
-                        if (IsNegative) Degree = -Degree;
+                        if (IsNegative) IsPositive = true;
                         break;
                     case Longitudes.West:
                         if (IsCelestial)
@@ -594,8 +594,8 @@ public struct Longitude : IEquatable<Longitude>
                             if (degrees < 180 && degrees > 0) Degrees = degrees + 180;
                             break;
                         }
-                        
-                        if (Positive) Degree = -Degree;
+
+                        if (IsPositive) IsPositive = false;
                         break;
                 }
             }
@@ -634,7 +634,7 @@ public struct Longitude : IEquatable<Longitude>
             var degrees = Degrees;
             if (degrees == 0) return Numbers.NumberZero + Angle.Symbols.DegreeUnit;
             if (degrees == 180 || degrees == -180) return "180" + Angle.Symbols.DegreeUnit;
-            return this.ToAbsAngleString() + (Positive ? "E" : "W");
+            return this.ToAbsAngleString() + (IsPositive ? "E" : "W");
         }
 
         /// <summary>
@@ -642,7 +642,7 @@ public struct Longitude : IEquatable<Longitude>
         /// </summary>
         /// <returns>The object copied from this instance.</returns>
         public new Model Clone()
-            => new(IsCelestial, Degree, Arcminute, Arcsecond);
+            => new(IsCelestial, Degrees);
 
         /// <summary>
         /// Clones an object.
@@ -745,10 +745,10 @@ public struct Longitude : IEquatable<Longitude>
                 Type = Longitudes.CalendarLine;
                 return;
             case Longitudes.West:
-                Value = new Angle(-Math.Abs(degree % 360));
-                return;
             case Longitudes.East:
-                Value = new Angle(Math.Abs(degree % 360));
+                var magnitude = Math.Abs(Angle.GetDegrees(degree, minute, second));
+                Value = new Angle(type == Longitudes.West ? -magnitude : magnitude, BoundaryOptions);
+                Type = Value.Degrees == 0 ? Longitudes.PrimeMeridian : Math.Abs(Value.Degrees) == 180 ? Longitudes.CalendarLine : Value.Degrees < 0 ? Longitudes.West : Longitudes.East;
                 return;
         }
 
@@ -810,7 +810,7 @@ public struct Longitude : IEquatable<Longitude>
     /// Initializes a new instance of the Longitude struct.
     /// </summary>
     /// <param name="angle">The angle.</param>
-    public Longitude(Angle angle) : this(false, angle.Degree, angle.Arcminute, angle.Arcsecond)
+    public Longitude(Angle angle) : this(false, angle)
     {
     }
 
@@ -819,8 +819,16 @@ public struct Longitude : IEquatable<Longitude>
     /// </summary>
     /// <param name="isCelestial">true if it is celestial longitude; otherwise, false.</param>
     /// <param name="angle">The angle.</param>
-    public Longitude(bool isCelestial, Angle angle) : this(isCelestial, angle.Degree, angle.Arcminute, angle.Arcsecond)
+    public Longitude(bool isCelestial, Angle angle)
     {
+        IsCelestial = isCelestial;
+        Value = new Angle(angle.Degrees, isCelestial ? CelestialBoundaryOptions : BoundaryOptions);
+        var degrees = Value.Degrees;
+        if (degrees == 180 || degrees == -180) Type = Longitudes.CalendarLine;
+        else if (isCelestial && degrees > 180) Type = Longitudes.West;
+        else if (degrees > 0) Type = Longitudes.East;
+        else if (degrees < 0) Type = Longitudes.West;
+        else Type = Longitudes.PrimeMeridian;
     }
 
     /// <summary>
@@ -919,7 +927,7 @@ public struct Longitude : IEquatable<Longitude>
         var degrees = Value.Degrees;
         if (degrees == 0) return Numbers.NumberZero + Angle.Symbols.DegreeUnit;
         if (degrees == 180 || degrees == -180) return "180" + Angle.Symbols.DegreeUnit;
-        return Value.ToAbsAngleString() + (Value.Positive ? "E" : "W");
+        return Value.ToAbsAngleString() + (Value.IsPositive ? "E" : "W");
     }
 
     /// <summary>

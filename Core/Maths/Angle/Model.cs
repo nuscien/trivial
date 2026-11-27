@@ -28,7 +28,7 @@ public partial struct Angle
     /// </summary>
     [JsonConverter(typeof(JsonAngleModelConverter))]
     [Guid("CCBBA736-206B-463B-9513-1ED2908E5A9D")]
-    public class Model : IAngle, ICloneable, IObjectRef<double>, IComparable, IComparable<IAngle>, IEquatable<IAngle>, IComparable<double>, IEquatable<double>, IComparable<int>, IEquatable<int>, IAdvancedAdditionCapable<Model>
+    public class Model : IAngle, ICloneable, IObjectRef<double>, IComparable, IComparable<IAngle>, IEquatable<IAngle>, IComparable<double>, IEquatable<double>, IComparable<int>, IEquatable<int>
 #if !NETFRAMEWORK
 , IAdditionOperators<Model, IAngle, Model>, ISubtractionOperators<Model, IAngle, Model>, IMultiplyOperators<Model, int, Model>, IMultiplyOperators<Model, long, Model>, IMultiplyOperators<Model, float, Model>, IMultiplyOperators<Model, double, Model>, IDivisionOperators<Model, int, Model>, IDivisionOperators<Model, long, Model>, IDivisionOperators<Model, float, Model>, IDivisionOperators<Model, double, Model>, IUnaryNegationOperators<Model, Model>, IParsable<Model>
 #endif
@@ -86,8 +86,8 @@ public partial struct Angle
         /// <param name="minute">The minute part.</param>
         /// <param name="second">The second part.</param>
         public Model(int degree, int minute, float second = 0)
+            : this(new Angle(degree, minute, second).Degrees)
         {
-            AdaptValue(null, ref degree, ref minute, ref second);
         }
 
         /// <summary>
@@ -98,9 +98,8 @@ public partial struct Angle
         /// <param name="second">The second part.</param>
         /// <param name="boundary">The boundary options.</param>
         public Model(int degree, int minute, float second, BoundaryOptions boundary)
+            : this(GetDegrees(degree, minute, second), boundary)
         {
-            Boundary = boundary;
-            AdaptValue(boundary, ref degree, ref minute, ref second);
         }
 
         /// <summary>
@@ -110,9 +109,8 @@ public partial struct Angle
         /// <param name="minute">The minute part.</param>
         /// <param name="second">The second part.</param>
         public Model(int degree, int minute, int second)
+            : this(degree, minute, (float)second)
         {
-            float s = second;
-            AdaptValue(null, ref degree, ref minute, ref s);
         }
 
         /// <summary>
@@ -124,20 +122,13 @@ public partial struct Angle
         /// Gets or sets a value indicating whether it is positive.
         /// </summary>
         [JsonIgnore]
-        public bool Positive
+        public bool IsPositive
         {
-            get
-            {
-                return degree > 0;
-            }
-
+            get => Degrees > 0;
             set
             {
-                if (degree > 0 && value) return;
-                if (degree < 0 && !value) return;
-                degree = -degree;
-                var r = raw;
-                if (r.HasValue) raw = -r.Value;
+                var current = Degrees;
+                if (current != 0 && (current > 0) != value) SetDegrees(-current);
             }
         }
 
@@ -145,7 +136,7 @@ public partial struct Angle
         /// Gets or sets the absolute degree of the angle.
         /// </summary>
         [JsonIgnore]
-        public int AbsDegree => Math.Abs((int)raw);
+        public int AbsDegree => Math.Abs(degree);
 
         /// <summary>
         /// Gets or sets the degree of the angle.
@@ -160,15 +151,10 @@ public partial struct Angle
             set
             {
                 if (degree == value) return;
-                degree = value;
-                var r = raw;
-                var m = 0;
-                var s = 0f;
-                AdaptValue(Boundary, ref degree, ref m, ref s);
-                AdaptValue(Boundary, ref degree, ref minute, ref second);
-                if (!r.HasValue) return;
-                var abs = Math.Abs(r.Value);
-                raw = abs - (int)abs + degree;
+                var fraction = minute / 60m + (decimal)second / 3600m;
+                var adjustedDegree = new Angle((decimal)value, Boundary).DegreesDecimal;
+                var sign = adjustedDegree < 0 || (adjustedDegree == 0 && value == 0 && Degrees < 0) ? -1 : 1;
+                SetDegrees((double)(adjustedDegree + sign * fraction));
             }
         }
 
@@ -185,9 +171,8 @@ public partial struct Angle
             set
             {
                 if (minute == value) return;
-                minute = value;
-                raw = null;
-                AdaptValue(Boundary, ref degree, ref minute, ref second);
+                var sign = Degrees < 0 ? -1 : 1;
+                SetDegrees(sign * (Math.Abs((double)degree) + value / 60d + second / 3600d));
             }
         }
 
@@ -204,9 +189,8 @@ public partial struct Angle
             set
             {
                 if (second == value) return;
-                second = value;
-                raw = null;
-                AdaptValue(Boundary, ref degree, ref minute, ref second);
+                var sign = Degrees < 0 ? -1 : 1;
+                SetDegrees(sign * (Math.Abs((double)degree) + minute / 60d + value / 3600d));
             }
         }
 
@@ -224,13 +208,7 @@ public partial struct Angle
         {
             get
             {
-                var r = raw;
-                if (r.HasValue) return r.Value;
-                var pos = degree >= 0;
-                var rest = Math.Abs(degree) + minute / 60d + second / 3600d;
-                rest = pos ? rest : -rest;
-                raw = rest;
-                return rest;
+                return raw ?? 0;
             }
 
             set
@@ -247,7 +225,7 @@ public partial struct Angle
         public double Radians
         {
             get { return Degrees / 180 * Math.PI; }
-            set { Degrees = (float)(value / Math.PI * 180); }
+            set { Degrees = value / Math.PI * 180; }
         }
 
         /// <summary>
@@ -280,20 +258,20 @@ public partial struct Angle
         public double Grads
         {
             get { return Degrees / 0.9; }
-            set { Degrees = (float)(value * 0.9); }
+            set { Degrees = value * 0.9; }
         }
 
         /// <summary>
         /// Gets a value indicating whether the angle is a zero degree angle.
         /// </summary>
         [JsonIgnore]
-        public bool IsZero => raw == 0;
+        public bool IsZero => Degrees == 0;
 
         /// <summary>
         /// Gets a value indicating whether the angle is a negative angle.
         /// </summary>
         [JsonIgnore]
-        public bool IsNegative => raw < 0;
+        public bool IsNegative => Degrees < 0;
 
         [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         bool IObjectRef.IsValueCreated => true;
@@ -544,8 +522,8 @@ public partial struct Angle
         public static bool operator <(Model leftValue, IAngle rightValue)
         {
             if (ReferenceEquals(leftValue, rightValue)) return false;
-            if (leftValue is null) return false;
-            if (rightValue is null) return true;
+            if (leftValue is null) return true;
+            if (rightValue is null) return false;
             return leftValue.Degrees < rightValue.Degrees;
         }
 
@@ -558,8 +536,8 @@ public partial struct Angle
         public static bool operator >(Model leftValue, IAngle rightValue)
         {
             if (ReferenceEquals(leftValue, rightValue)) return false;
-            if (leftValue is null) return true;
-            if (rightValue is null) return false;
+            if (leftValue is null) return false;
+            if (rightValue is null) return true;
             return leftValue.Degrees > rightValue.Degrees;
         }
 
@@ -572,8 +550,8 @@ public partial struct Angle
         public static bool operator <=(Model leftValue, IAngle rightValue)
         {
             if (ReferenceEquals(leftValue, rightValue)) return true;
-            if (leftValue is null) return false;
-            if (rightValue is null) return true;
+            if (leftValue is null) return true;
+            if (rightValue is null) return false;
             return leftValue.Degrees <= rightValue.Degrees;
         }
 
@@ -586,8 +564,8 @@ public partial struct Angle
         public static bool operator >=(Model leftValue, IAngle rightValue)
         {
             if (ReferenceEquals(leftValue, rightValue)) return true;
-            if (leftValue is null) return true;
-            if (rightValue is null) return false;
+            if (leftValue is null) return false;
+            if (rightValue is null) return true;
             return leftValue.Degrees >= rightValue.Degrees;
         }
 
@@ -607,43 +585,26 @@ public partial struct Angle
         /// <param name="s">A string containing a angle to convert.</param>
         /// <returns>A angle equivalent to the angle specified in s.</returns>
         public static Model Parse(string s)
-        {
-            var split = s.Split(';');
-            if (split.Length < 2)
-            {
-                split = s.Split(',');
-            }
+            => Parse(s, null);
 
-            if (split.Length < 2)
-            {
-                split = s.Split(new[] { Symbols.DegreeUnit, Symbols.ArcminuteUnit, Symbols.ArcsecondUnit }, StringSplitOptions.RemoveEmptyEntries);
-            }
-
-            if (split.Length < 2)
-            {
-                var degrees = float.Parse(s.Replace(";", string.Empty).Replace(",", string.Empty).Replace(Symbols.DegreeUnit, string.Empty).Replace(Symbols.ArcminuteUnit, string.Empty).Replace(Symbols.ArcsecondUnit, string.Empty));
-                return new Model(degrees);
-            }
-
-            var positive = true;
-            if (split[0].IndexOf("-") >= 0)
-            {
-                positive = false;
-                split[0] = split[0].Replace("-", string.Empty);
-            }
-
-            return new Model((positive ? 1 : -1) * int.Parse(split[0]), int.Parse(split[1]), split.Length > 2 ? float.Parse(split[2]) : 0);
-        }
+        /// <summary>
+        /// Converts the string representation of an angle using the specified culture.
+        /// </summary>
+        /// <param name="s">The angle text.</param>
+        /// <param name="provider">The culture-specific formatting provider.</param>
+        /// <returns>The parsed angle model.</returns>
+        public static Model Parse(string s, IFormatProvider provider)
+            => new(Angle.Parse(s, provider).Degrees);
 
 #if !NETFRAMEWORK
         static Model IParsable<Model>.Parse(string s, IFormatProvider provider)
-            => Parse(s);
+            => Parse(s, provider);
 
         static bool IParsable<Model>.TryParse(string s, IFormatProvider provider, out Model result)
         {
             try
             {
-                result = Parse(s);
+                result = Parse(s, provider);
                 return true;
             }
             catch (FormatException)
@@ -679,7 +640,7 @@ public partial struct Angle
         /// <param name="other">An object to compare with this object.</param>
         public int CompareTo(object other)
         {
-            return Degrees.CompareTo(other);
+            return other is IAngle angle ? CompareTo(angle) : Degrees.CompareTo(other);
         }
 
         /// <summary>
@@ -754,7 +715,7 @@ public partial struct Angle
         /// </returns>
         /// <param name="other">An object to compare with this object.</param>
         public virtual bool Equals(IAngle other)
-            => Degrees == other.Degrees;
+            => other is not null && Degrees.Equals(other.Degrees);
 
         /// <summary>
         /// Indicates whether the current object is equal to another object of the same type.
@@ -781,10 +742,7 @@ public partial struct Angle
         /// </summary>
         /// <returns>The object copied from this instance.</returns>
         public virtual Model Clone()
-            => new(Degree, Arcminute, Arcsecond, Boundary)
-            {
-                raw = raw
-            };
+            => new(Degrees, Boundary);
 
         /// <summary>
         /// Clones an object.
@@ -840,7 +798,7 @@ public partial struct Angle
         /// </summary>
         /// <returns>A System.String containing this angle.</returns>
         public override string ToString()
-            => (IsNegative ? "-" : string.Empty) + this.ToAbsAngleString();
+            => (IsNegative ? "-" : string.Empty) + new Angle(AbsDegrees).ToAbsAngleString();
 
         /// <summary>
         /// Sets a total degrees.
@@ -848,24 +806,11 @@ public partial struct Angle
         /// <param name="degrees">The total degrees.</param>
         private void SetDegrees(double degrees)
         {
-            if (double.IsNaN(degrees)) degrees = 0;
-            degree = (int)degrees;
-            var d = degree;
-            var boundary = Boundary;
-            var rest = (Math.Abs(degrees) - Math.Abs(degree)) * 60;
-            var m = minute = (int)rest;
-            var s = second = (float)((rest - minute) * 60);
-            AdaptValue(boundary, ref degree, ref minute, ref second);
-            if (minute != m || second != s) return;
-            if (degree == d)
-            {
-                raw = degrees;
-                return;
-            }
-
-            var abs = Math.Abs(degrees);
-            rest = abs - (int)abs;
-            raw = degree + (degree >= 0 ? rest : -rest);
+            var angle = new Angle(degrees, Boundary);
+            degree = angle.Degree;
+            minute = angle.Arcminute;
+            second = angle.Arcsecond;
+            raw = angle.Degrees;
         }
     }
 }

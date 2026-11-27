@@ -9,6 +9,8 @@
 // --------------------------------------------------------------------------------------------------------------------
 
 using System;
+using System.Numerics;
+using Trivial.Reflection;
 
 namespace Trivial.Maths;
 
@@ -37,6 +39,25 @@ public interface IAngle
     /// </summary>
     double Degrees { get; }
 }
+
+#if !NETFRAMEWORK
+/// <summary>
+/// Angle.
+/// </summary>
+public interface IAngle<T> : IAngle
+    where T : IFloatingPoint<T>
+{
+    /// <summary>
+    /// Gets the arcsecond of the angle.
+    /// </summary>
+    new T Arcsecond { get; }
+
+    /// <summary>
+    /// Gets the total degrees.
+    /// </summary>
+    new T Degrees { get; }
+}
+#endif
 
 /// <summary>
 /// The struct of degree (angle).
@@ -97,49 +118,50 @@ public partial struct Angle
     /// <summary>
     /// Gets an angle with 0 degree.
     /// </summary>
-    public static Angle ZeroDegree { get; } = new Angle(0);
+    public static Angle ZeroDegree { get; } = new(0);
 
     /// <summary>
     /// Gets an angle with 1 degree.
     /// </summary>
-    public static Angle OneDegree { get; } = new Angle(1);
+    public static Angle OneDegree { get; } = new(1);
 
     /// <summary>
     /// Gets the right angle.
     /// </summary>
-    public static Angle Right { get; } = new Angle(90);
+    public static Angle Right { get; } = new(90);
 
     /// <summary>
     /// Gets the straight angle.
     /// </summary>
-    public static Angle Straight { get; } = new Angle(180);
+    public static Angle Straight { get; } = new(180);
 
     /// <summary>
     /// Gets the full angle.
     /// </summary>
     public static Angle Full { get; } = new Angle(360);
+
     /// <summary>
     /// Gets an angle with 0 degree.
     /// </summary>
-    public static Model ZeroDegreeModel { get { return new Model { Degree = 0 }; } }
+    public static Model ZeroDegreeModel => new(0);
 
     /// <summary>
     /// Gets an angle with 1 degree.
     /// </summary>
-    public static Model OneDegreeModel { get { return new Model { Degree = 1 }; } }
+    public static Model OneDegreeModel => new(1);
 
     /// <summary>
     /// Gets the right angle.
     /// </summary>
-    public static Model RightModel { get { return new Model { Degree = 90 }; } }
+    public static Model RightModel => new(90);
 
     /// <summary>
     /// Gets the straight angle.
     /// </summary>
-    public static Model StraightModel { get { return new Model { Degree = 180 }; } }
+    public static Model StraightModel => new(180);
 
     /// <summary>
     /// Gets the full angle.
     /// </summary>
-    public static Model FullModel { get { return new Model { Degree = 360 }; } }
+    public static Model FullModel => new(360);
 }
