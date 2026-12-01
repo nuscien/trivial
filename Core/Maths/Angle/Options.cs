@@ -45,7 +45,7 @@ public partial struct Angle : IComparable, IComparable<IAngle>, IEquatable<IAngl
     /// <summary>
     /// The angle boundary guard options.
     /// </summary>
-    public class BoundaryOptions
+    public class BoundaryOptions : IEquatable<BoundaryOptions>
     {
         /// <summary>
         /// Initializes a new instance of the BoundaryOptions class.
@@ -78,5 +78,28 @@ public partial struct Angle : IComparable, IComparable<IAngle>, IEquatable<IAngl
         [JsonPropertyName("rectify")]
         [JsonConverter(typeof(JsonStringEnumConverter))]
         public RectifyModes RectifyMode { get; }
+
+        /// <summary>
+        /// Indicates whether the current object is equal to another object of the same type.
+        /// </summary>
+        /// <returns>true if the current object is equal to the <paramref name="other"/> parameter; otherwise, false.</returns>
+        /// <param name="other">An object to compare with this object.</param>
+        public bool Equals(BoundaryOptions other)
+            => other is not null && MaxDegree == other.MaxDegree && CanBeNegative == other.CanBeNegative && RectifyMode == other.RectifyMode;
     }
+
+    /// <summary>
+    /// The angle boundary of the latitude.
+    /// </summary>
+    public static readonly BoundaryOptions LatitudeBoundary = new(90, true, RectifyModes.Bounce);
+
+    /// <summary>
+    /// The angle boundary of the signed longitude.
+    /// </summary>
+    public static readonly BoundaryOptions LongitudeBoundary = new(180, true, RectifyModes.Cycle);
+
+    /// <summary>
+    /// The angle boundary of the unsigned longitude.
+    /// </summary>
+    public static readonly BoundaryOptions UnsignedLongitudeBoundary = new(360, false, RectifyModes.Cycle);
 }

@@ -1981,7 +1981,7 @@ public static class JsonValues
                 return;
             }
 
-            if (t == typeof(Guid) || t == typeof(Maths.Angle) || t == typeof(Geography.Longitude) || t == typeof(Geography.Latitude))
+            if (t == typeof(Guid) || t == typeof(Angle))
             {
                 writer.WriteStringValue(obj.ToString());
                 writer.Flush();
@@ -2058,7 +2058,7 @@ public static class JsonValues
             return;
         }
 
-        if (t == typeof(StringBuilder) || t == typeof(Maths.Angle.Model) || t == typeof(Geography.Longitude.Model) || t == typeof(Geography.Latitude.Model))
+        if (t == typeof(StringBuilder) || t == typeof(Angle.Model))
         {
             writer.WriteStringValue(obj.ToString());
             writer.Flush();
@@ -2622,7 +2622,7 @@ public static class JsonValues
                 return new JsonStringNode(ts);
             }
 
-            if (t == typeof(Guid) || t == typeof(Angle) || t == typeof(Geography.Longitude) || t == typeof(Geography.Latitude))
+            if (t == typeof(Guid) || t == typeof(Angle))
             {
                 return new JsonStringNode(obj.ToString());
             }
@@ -2689,7 +2689,7 @@ public static class JsonValues
             return Null;
         }
 
-        if (t == typeof(StringBuilder) || t == typeof(Angle.Model) || t == typeof(Geography.Longitude.Model) || t == typeof(Geography.Latitude.Model))
+        if (t == typeof(StringBuilder) || t == typeof(Angle.Model))
         {
             return new JsonStringNode(obj.ToString());
         }

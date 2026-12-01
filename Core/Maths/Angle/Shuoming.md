@@ -47,15 +47,15 @@ var boundary = new Angle.BoundaryOptions(360, false, Angle.RectifyModes.Cycle);
 var normalized = new Angle(370d, boundary);
 ```
 
-`Angle.Model` 可通过构造函数接收相同的选项。未提供边界选项时，不执行范围修正。
+`Angle.Model` 可通过构造函数接收相同的选项。未提供边界选项时，不执行范围修正；度分秒构造仍会先将角秒进位到角分、角分进位到度，再计算总度数。输入的第一个非零分量确定符号，各分量的绝对值参与组合。分量归一化使用 `int` 中间值；中间值或边界周期超出其范围时会抛出 `OverflowException`。当所选数值类型无法精确表示分数时，总度数可能发生舍入。
 
 ## 三角函数
 
-`AngleExtensions` 面向 `IAngle` 提供角度类型判断（`IsAcute`、`IsRight`、`IsOblique`、`IsObtuse`、`IsReflex`、`LessThanRound`）、三角函数（`Sin`、`Cos`、`Tan`、`Cot`、`Sec`、`Csc`）以及 `ToAbsAngleString` 格式化方法。
+`AngleExtensions` 面向 `IAngle` 和支持的框架上的 `IAngle<T>` 提供角度类型判断（`IsAcute`、`IsRight`、`IsOblique`、`IsObtuse`、`IsReflex`、`LessThanRound`）、三角函数（`Sin`、`Cos`、`Tan`、`Cot`、`Sec`、`Csc`）以及 `ToAbsAngleString` 格式化方法。泛型判断使用 `T`，格式化保留 `T` 的角秒精度；泛型三角函数将总度数转换为 `double` 并返回 `double`，包括 `decimal` 角度。
 
-注意：当前三角函数扩展将 `Degrees` 直接传给 `System.Math` 的三角函数；而这些 .NET API 的输入单位是弧度。需要按角度求三角函数时，请先转换为弧度，例如 `Math.Sin(angle.Radians)`。
+注意：三角函数扩展将 `Degrees` 直接传给 `System.Math` 的三角函数；而这些 .NET API 的输入单位是弧度。需要按角度求三角函数时，请先转换为弧度，例如 `Math.Sin(angle.Radians)`。
 
 ## JSON
 
-`Angle` 和 `Angle.Model` 的 JSON 表示均为总度数数值，而不是度分秒对象。反序列化也接受数值字符串；`Angle.Model` 另外支持 JSON `null`，序列化时也会写为 `null`。
+`Angle` 和 `Angle.Model` 的 JSON 表示均为总度数数值，而不是度分秒对象。因此，无法用总度数精确表示的细微分量可能在 JSON 往返时丢失。反序列化也接受数值字符串；`Angle.Model` 另外支持 JSON `null`，序列化时也会写为 `null`。
 

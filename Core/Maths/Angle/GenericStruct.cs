@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
+using Trivial.Geography;
 using Trivial.Reflection;
 using Trivial.Text;
 using static Trivial.Maths.Angle;
@@ -14,10 +15,12 @@ namespace Trivial.Maths;
 /// The struct of degree (angle).
 /// </summary>
 [JsonConverter(typeof(JsonGenericAngleConverterFactory))]
-public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable, IComparable<Angle<T>>, IEquatable<Angle<T>>, IComparable<T>, IEquatable<T>,
+public readonly partial struct Angle<T> : IAngle<T>, ISignedAngle, IAngleProjectionPrecision, IObjectRef<T>, IComparable, IEquatable<Angle<T>.Model>, IEquatable<IAngle<T>>, IComparable<Angle<T>>, IEquatable<Angle<T>>, IComparable<T>, IEquatable<T>,
     IAdditionOperators<Angle<T>, Angle<T>, Angle<T>>, IAdditionOperators<Angle<T>, IAngle, Angle<T>>, ISubtractionOperators<Angle<T>, Angle<T>, Angle<T>>, ISubtractionOperators<Angle<T>, IAngle, Angle<T>>, IMultiplyOperators<Angle<T>, int, Angle<T>>, IMultiplyOperators<Angle<T>, long, Angle<T>>, IMultiplyOperators<Angle<T>, float, Angle<T>>, IMultiplyOperators<Angle<T>, decimal, Angle<T>>, IDivisionOperators<Angle<T>, int, Angle<T>>, IDivisionOperators<Angle<T>, long, Angle<T>>, IDivisionOperators<Angle<T>, float, Angle<T>>, IDivisionOperators<Angle<T>, double, Angle<T>>, IUnaryNegationOperators<Angle<T>, Angle<T>>, IParsable<Angle<T>>
     where T : IFloatingPoint<T>
 {
+    private readonly bool negative;
+
     /// <summary>
     /// Gets an angle with 0 degree.
     /// </summary>
@@ -50,32 +53,31 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// <param name="boundary">The boundary options.</param>
     public Angle(T degrees, BoundaryOptions boundary)
     {
-        if (T.IsNaN(degrees)) degrees = T.Zero;
+        degrees = NormalizeDegrees(T.IsNaN(degrees) ? T.Zero : degrees, boundary);
         var degree = int.CreateChecked(degrees);
-        var restValue = (T.Abs(degrees) - T.CreateChecked(Math.Abs(degree))) * T.CreateChecked(60);
-        var minute = int.CreateChecked(restValue);
-        var second = (restValue - T.CreateChecked(minute)) * T.CreateChecked(60);
-        var d = degree;
-        var m = minute;
-        var s = second;
-        AdaptValue(boundary, ref degree, ref minute, ref second);
+        var rest = (T.Abs(degrees) - T.CreateChecked(Math.Abs((long)degree))) * T.CreateChecked(60);
+        var minute = int.CreateChecked(rest);
+        var second = (rest - T.CreateChecked(minute)) * T.CreateChecked(60);
+        if (second >= T.CreateChecked(60))
+        {
+            second = T.Zero;
+            if (++minute == 60)
+            {
+                minute = 0;
+                degree = checked(degree + (degrees < T.Zero ? -1 : 1));
+            }
+        }
+        else if (minute >= 60)
+        {
+            minute = 0;
+            degree = checked(degree + (degrees < T.Zero ? -1 : 1));
+        }
+
         Degree = degree;
         Arcminute = minute;
         Arcsecond = second;
-        if (minute == m && second == s)
-        {
-            if (degree == d)
-            {
-                Degrees = degrees;
-                return;
-            }
-
-            Degrees = T.CreateChecked(degree) + T.Abs(degrees % T.One);
-        }
-        else
-        {
-            Degrees = T.CreateChecked(degree) + T.CreateChecked(minute) / T.CreateChecked(60) + second / T.CreateChecked(3600);
-        }
+        Degrees = degrees;
+        negative = degrees < T.Zero;
     }
 
     /// <summary>
@@ -136,15 +138,15 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// <param name="boundary">The boundary options.</param>
     public Angle(int degree, int minute, T second, BoundaryOptions boundary)
     {
-        AdaptValue(boundary, ref degree, ref minute, ref second);
+        var negative = AdaptValue(boundary, ref degree, ref minute, ref second);
         Degree = degree;
-        Arcminute = Math.Abs(minute);
-        Arcsecond = T.Abs(second);
-        var sign = degree < 0 || (degree == 0 && (minute < 0 || (minute == 0 && second < T.Zero))) ? -1 : 1;
+        Arcminute = minute;
+        Arcsecond = second;
         var magnitude = T.CreateChecked(Math.Abs((long)degree))
-            + T.CreateChecked(Math.Abs((long)minute)) / T.CreateChecked(60)
-            + T.Abs(second) / T.CreateChecked(3600);
-        Degrees = T.CreateChecked(sign) * magnitude;
+            + T.CreateChecked(minute) / T.CreateChecked(60)
+            + second / T.CreateChecked(3600);
+        Degrees = negative ? -magnitude : magnitude;
+        this.negative = negative;
     }
 
     /// <summary>
@@ -186,10 +188,161 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     }
 
     /// <summary>
+    /// Initializes a new instance of the <see cref="Angle"/> struct.
+    /// </summary>
+    /// <param name="type">The latitude type.</param>
+    /// <param name="degree">The degree part.</param>
+    /// <param name="minute">The minute part.</param>
+    /// <param name="second">The second part.</param>
+    public Angle(LatitudeRegions type, int degree, int minute, T second)
+    {
+        if (type == LatitudeRegions.Equator)
+        {
+            Degree = 0;
+            Arcminute = 0;
+            Arcsecond = T.Zero;
+            Degrees = T.Zero;
+            return;
+        }
+
+        var negative = AdaptValue(LatitudeBoundary, ref degree, ref minute, ref second);
+        Arcminute = minute;
+        Arcsecond = second;
+        if (type == LatitudeRegions.South)
+        {
+            Degree = -degree;
+            negative = !negative;
+        }
+        else
+        {
+            Degree = degree;
+        }
+
+        Degrees = GetDegrees(negative, degree, minute, second);
+        this.negative = negative;
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Angle"/> struct.
+    /// </summary>
+    /// <param name="type">The latitude type.</param>
+    /// <param name="degrees">The total degrees.</param>
+    public Angle(LatitudeRegions type, T degrees) : this(AngleExtensions.GetDegrees(type, degrees), LatitudeBoundary)
+    {
+    }
+
+    /// <summary>Creates a longitude angle from degree and arcminute components, normalized to (-180, 180].</summary>
+    /// <param name="type">The longitude direction or meridian.</param>
+    /// <param name="degree">The degree component.</param>
+    /// <param name="minute">The arcminute component.</param>
+    public Angle(LongitudeRegions type, int degree, int minute = 0)
+        : this(type, degree, minute, T.Zero)
+    {
+    }
+
+    /// <summary>
+    /// Creates a longitude angle from signed degree, arcminute, and arcsecond components.
+    /// The direction is applied to the component value and the result is normalized to (-180, 180].
+    /// </summary>
+    /// <param name="type">The longitude direction or meridian.</param>
+    /// <param name="degree">The degree component.</param>
+    /// <param name="minute">The arcminute component.</param>
+    /// <param name="second">The arcsecond component.</param>
+    public Angle(LongitudeRegions type, int degree, int minute, T second)
+    {
+        switch (type)
+        {
+            case LongitudeRegions.PrimeMeridian:
+                Degree = 0;
+                Arcminute = 0;
+                Arcsecond = T.Zero;
+                Degrees = T.Zero;
+                return;
+            case LongitudeRegions.Antimeridian:
+                Degree = 180;
+                Arcminute = 0;
+                Arcsecond = T.Zero;
+                Degrees = T.CreateChecked(Degree);
+                return;
+            default:
+                var negative = AdaptValue(LongitudeBoundary, ref degree, ref minute, ref second);
+                Arcminute = minute;
+                Arcsecond = second;
+                if (type == LongitudeRegions.West)
+                {
+                    degree = -degree;
+                    negative = !negative;
+                    if (degree == -180 && minute == 0 && second == T.Zero)
+                    {
+                        degree = 180;
+                        negative = false;
+                    }
+                }
+
+                Degree = degree;
+                Degrees = GetDegrees(negative, degree, minute, second);
+                this.negative = negative;
+                return;
+        }
+    }
+
+    /// <summary>Creates a longitude angle, normalized to the signed interval (-180, 180].</summary>
+    /// <param name="type">The longitude direction or meridian.</param>
+    /// <param name="degrees">The total degrees before applying the direction.</param>
+    public Angle(LongitudeRegions type, T degrees) : this(AngleExtensions.GetDegrees(type, degrees), LongitudeBoundary)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Angle"/> struct.
+    /// </summary>
+    /// <param name="type">The axis of geographic coordinates.</param>
+    /// <param name="degree">The degree part.</param>
+    /// <param name="minute">The minute part.</param>
+    public Angle(GeoCoordinateAxis type, int degree, int minute = 0)
+        : this(type, degree, minute, T.Zero)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Angle"/> struct.
+    /// </summary>
+    /// <param name="type">The axis of geographic coordinates.</param>
+    /// <param name="degree">The degree part.</param>
+    /// <param name="minute">The minute part.</param>
+    /// <param name="second">The second part.</param>
+    public Angle(GeoCoordinateAxis type, int degree, int minute, T second)
+        : this(degree, minute, second, type switch
+        {
+            GeoCoordinateAxis.Latitude => LatitudeBoundary,
+            GeoCoordinateAxis.SignedLongitude => LongitudeBoundary,
+            GeoCoordinateAxis.UnsignedLongitude => UnsignedLongitudeBoundary,
+            _ => null
+        })
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Angle"/> struct.
+    /// </summary>
+    /// <param name="type">The axis of geographic coordinates.</param>
+    /// <param name="degrees">The total degrees.</param>
+    public Angle(GeoCoordinateAxis type, T degrees)
+        : this(degrees, type switch
+        {
+            GeoCoordinateAxis.Latitude => LatitudeBoundary,
+            GeoCoordinateAxis.SignedLongitude => LongitudeBoundary,
+            GeoCoordinateAxis.UnsignedLongitude => UnsignedLongitudeBoundary,
+            _ => null
+        })
+    {
+    }
+
+    /// <summary>
     /// Gets a value indicating whether it is positive.
     /// </summary>
     [JsonIgnore]
-    public readonly bool IsPositive => Degrees > T.Zero;
+    public readonly bool IsPositive => !negative && !IsZero;
 
     /// <summary>
     /// Gets the absolute degree of the angle.
@@ -230,6 +383,20 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     readonly double IAngle.Degrees => double.CreateChecked(Degrees);
 
+    object IAngleProjectionPrecision.ExactDegrees => Degrees;
+
+    object IAngleProjectionPrecision.ExactArcsecond => Arcsecond;
+
+    string IAngleProjectionPrecision.NumericTypeName => typeof(T).AssemblyQualifiedName;
+
+    int IAngleProjectionPrecision.CompareToProjection()
+    {
+        var result = Degrees.CompareTo(T.CreateChecked(double.CreateChecked(Degrees)));
+        if (result != 0) return result;
+        result = Arcsecond.CompareTo(T.CreateChecked(float.CreateChecked(Arcsecond)));
+        return IsNegative ? -result : result;
+    }
+
     /// <summary>
     /// Converts to radians value.
     /// </summary>
@@ -268,7 +435,7 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// Gets a value indicating whether the angle is a negative angle.
     /// </summary>
     [JsonIgnore]
-    public readonly bool IsNegative => Degrees < T.Zero;
+    public readonly bool IsNegative => negative && !IsZero;
 
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     readonly bool IObjectRef.IsValueCreated => true;
@@ -584,7 +751,7 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// <param name="rightValue">The right value to compare.</param>
     /// <returns><c>true</c> if the left one is smaller than the right one; otherwise, <c>false</c>.</returns>
     public static bool operator <(Angle<T> leftValue, Angle<T> rightValue)
-        => leftValue.Degrees < rightValue.Degrees;
+        => leftValue.CompareTo(rightValue) < 0;
 
     /// <summary>
     /// Compares if left is smaller than right.
@@ -594,8 +761,8 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// <returns><c>true</c> if the left one is smaller than the right one; otherwise, <c>false</c>.</returns>
     public static bool operator <(Angle<T> leftValue, IAngle rightValue)
     {
-        if (rightValue is null) return true;
-        return double.CreateChecked(leftValue.Degrees) < rightValue.Degrees;
+        if (rightValue is null) return false;
+        return leftValue.CompareTo(rightValue) < 0;
     }
 
     /// <summary>
@@ -605,7 +772,7 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// <param name="rightValue">The right value to compare.</param>
     /// <returns><c>true</c> if the left one is greater than the right one; otherwise, <c>false</c>.</returns>
     public static bool operator >(Angle<T> leftValue, Angle<T> rightValue)
-        => leftValue.Degrees > rightValue.Degrees;
+        => leftValue.CompareTo(rightValue) > 0;
 
     /// <summary>
     /// Compares if left is greater than right.
@@ -615,8 +782,8 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// <returns><c>true</c> if the left one is greater than the right one; otherwise, <c>false</c>.</returns>
     public static bool operator >(Angle<T> leftValue, IAngle rightValue)
     {
-        if (rightValue is null) return false;
-        return double.CreateChecked(leftValue.Degrees) > rightValue.Degrees;
+        if (rightValue is null) return true;
+        return leftValue.CompareTo(rightValue) > 0;
     }
 
     /// <summary>
@@ -626,7 +793,7 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// <param name="rightValue">The right value to compare.</param>
     /// <returns><c>true</c> if the left one is smaller than or equals to the right one; otherwise, <c>false</c>.</returns>
     public static bool operator <=(Angle<T> leftValue, Angle<T> rightValue)
-        => leftValue.Degrees <= rightValue.Degrees;
+        => leftValue.CompareTo(rightValue) <= 0;
 
     /// <summary>
     /// Compares if left is smaller than or equals to right.
@@ -636,8 +803,8 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// <returns><c>true</c> if the left one is smaller than or equals to the right one; otherwise, <c>false</c>.</returns>
     public static bool operator <=(Angle<T> leftValue, IAngle rightValue)
     {
-        if (rightValue is null) return true;
-        return double.CreateChecked(leftValue.Degrees) <= rightValue.Degrees;
+        if (rightValue is null) return false;
+        return leftValue.CompareTo(rightValue) <= 0;
     }
 
     /// <summary>
@@ -647,7 +814,7 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// <param name="rightValue">The right value to compare.</param>
     /// <returns><c>true</c> if the left one is greater than or equals to the right one; otherwise, <c>false</c>.</returns>
     public static bool operator >=(Angle<T> leftValue, Angle<T> rightValue)
-        => leftValue.Degrees >= rightValue.Degrees;
+        => leftValue.CompareTo(rightValue) >= 0;
 
     /// <summary>
     /// Compares if left is greater than or equals to right.
@@ -657,8 +824,8 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// <returns><c>true</c> if the left one is greater than or equals to the right one; otherwise, <c>false</c>.</returns>
     public static bool operator >=(Angle<T> leftValue, IAngle rightValue)
     {
-        if (rightValue is null) return false;
-        return double.CreateChecked(leftValue.Degrees) >= rightValue.Degrees;
+        if (rightValue is null) return true;
+        return leftValue.CompareTo(rightValue) >= 0;
     }
 
     /// <summary>
@@ -676,10 +843,10 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// <param name="minute">The arcminute part.</param>
     /// <param name="second">The arcsecond part.</param>
     /// <returns>The total degrees of the angle.</returns>
-    public static decimal GetDegrees(int degree, int minute, decimal second)
+    public static T GetDegrees(int degree, int minute, T second)
     {
-        var sign = degree < 0 || (degree == 0 && (minute < 0 || (minute == 0 && second < 0))) ? -1m : 1m;
-        return sign * (Math.Abs((decimal)degree) + Math.Abs((decimal)minute) / 60m + Math.Abs(second) / 3600m);
+        var negative = degree < 0 || (degree == 0 && (minute < 0 || (minute == 0 && second < T.Zero))) ? true : false;
+        return GetDegrees(negative, degree, minute, second);
     }
 
     /// <summary>
@@ -853,35 +1020,39 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// </returns>
     /// <param name="other">An object to compare with this object.</param>
     public readonly int CompareTo(object other)
-        => Degrees.CompareTo(other);
-
-    /// <summary>
-    /// Compares the current object with another object of the same type.
-    /// </summary>
-    /// <returns>
-    /// A value that indicates the relative order of the objects being compared. The return value has the following meanings:
-    /// Value Meaning Less than zero This object is less than the <paramref name="other"/> parameter.
-    /// Zero This object is equal to <paramref name="other"/>.
-    /// Greater than zero This object is greater than <paramref name="other"/>. 
-    /// </returns>
-    /// <param name="other">An object to compare with this object.</param>
-    public readonly int CompareTo(Angle<T> other)
-        => Degrees.CompareTo(other.Degrees);
-
-    /// <summary>
-    /// Compares the current object with another object of the same type.
-    /// </summary>
-    /// <returns>
-    /// A value that indicates the relative order of the objects being compared. The return value has the following meanings:
-    /// Value Meaning Less than zero This object is less than the <paramref name="other"/> parameter.
-    /// Zero This object is equal to <paramref name="other"/>.
-    /// Greater than zero This object is greater than <paramref name="other"/>. 
-    /// </returns>
-    /// <param name="other">An object to compare with this object.</param>
-    public readonly int CompareTo(IAngle other)
     {
         if (other is null) return Degrees.CompareTo(null);
-        return Degrees.CompareTo(other.Degrees);
+        if (other is Angle<T> a2) return CompareTo(a2);
+        if (other is Model a3) return CompareTo(a3);
+        if (other is IAngle<T> a4) return CompareTo(a4);
+        if (other is IAngle a) return CompareTo(a);
+        if (other is T t) return CompareTo(t);
+        if (other is double d) return CompareTo(d);
+        if (other is decimal d2) return CompareTo(d2);
+        if (other is int i) return CompareTo(i);
+        return Degrees.CompareTo(other);
+    }
+
+    /// <summary>Compares total degrees and, when they are equal, the stored signed components.</summary>
+    /// <param name="other">The angle to compare.</param>
+    /// <returns>A negative value, zero, or a positive value according to the ordering.</returns>
+    public readonly int CompareTo(Angle<T> other)
+        => AngleExtensions.CompareAngles<T>(this, other);
+
+    /// <summary>Compares total degrees and, when they round to the same value, the stored signed components.</summary>
+    /// <param name="other">The angle to compare, or null.</param>
+    /// <returns>A negative value, zero, or a positive value according to the ordering.</returns>
+    public readonly int CompareTo(IAngle<T> other)
+        => other is null ? 1 : AngleExtensions.CompareAngles<T>(this, other);
+
+    /// <summary>Compares total degrees and, when they are equal, the stored signed components.</summary>
+    /// <param name="other">The angle to compare, or null.</param>
+    /// <returns>A negative value, zero, or a positive value according to the ordering.</returns>
+    public readonly int CompareTo(IAngle other)
+    {
+        if (other is null) return 1;
+        if (other is IAngle<T> sameType) return CompareTo(sameType);
+        return AngleExtensions.CompareAngles(this, other);
     }
 
     /// <summary>
@@ -902,7 +1073,7 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// </returns>
     /// <param name="other">An object to compare with this object.</param>
     public readonly int CompareTo(double other)
-        => Degrees.CompareTo(other);
+        => AngleExtensions.TryCompareExact(Degrees, other, out var result) ? result : double.CreateChecked(Degrees).CompareTo(other);
 
     /// <summary>
     /// Compares the current object with another object of the same type.
@@ -912,7 +1083,7 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// </returns>
     /// <param name="other">An object to compare with this object.</param>
     public readonly int CompareTo(decimal other)
-        => Degrees.CompareTo(other);
+        => AngleExtensions.TryCompareExact(Degrees, other, out var result) ? result : decimal.CreateChecked(Degrees).CompareTo(other);
 
     /// <summary>
     /// Compares the current object with another object of the same type.
@@ -922,40 +1093,34 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// </returns>
     /// <param name="other">An object to compare with this object.</param>
     public readonly int CompareTo(int other)
-        => Degrees.CompareTo(other);
+        => AngleExtensions.TryCompareExact(Degrees, other, out var result) ? result : double.CreateChecked(Degrees).CompareTo((double)other);
 
     /// <summary>
     /// Returns the hash code for this instance.
     /// </summary>
     /// <returns>A 32-bit signed integer that is the hash code for this instance.</returns>
     public readonly override int GetHashCode()
-        => Degrees.GetHashCode();
+        => double.CreateChecked(Degrees).GetHashCode();
 
     /// <summary>
     /// Indicates whether the current object is equal to another object of the same type.
     /// </summary>
-    /// <returns>
-    /// true if the current object is equal to the <paramref name="other"/> parameter; otherwise, false.
-    /// </returns>
+    /// <returns>true if the current object is equal to the <paramref name="other"/> parameter; otherwise, false.</returns>
     /// <param name="other">An object to compare with this object.</param>
     public readonly override bool Equals(object other)
     {
         if (other is null) return false;
         if (other is Angle<T> a2) return Equals(a2);
+        if (other is Model a3) return Equals(a3);
+        if (other is IAngle<T> a4) return Equals(a4);
         if (other is IAngle a) return Equals(a);
-        if (other is T t) return Equals(t);
-        if (other is double d) return Equals(d);
-        if (other is decimal d2) return Equals(d2);
-        if (other is int i) return Equals(i);
-        return Degrees.Equals(other);
+        return false;
     }
 
     /// <summary>
     /// Indicates whether the current object is equal to another object of the same type.
     /// </summary>
-    /// <returns>
-    /// true if the current object is equal to the <paramref name="other"/> parameter; otherwise, false.
-    /// </returns>
+    /// <returns>true if the current object is equal to the <paramref name="other"/> parameter; otherwise, false.</returns>
     /// <param name="other">An object to compare with this object.</param>
     public readonly bool Equals(T other)
         => Degrees == other;
@@ -968,7 +1133,7 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// </returns>
     /// <param name="other">An object to compare with this object.</param>
     public readonly bool Equals(Angle<T> other)
-        => Degrees.Equals(other.Degrees);
+        => CompareTo(other) == 0;
 
     /// <summary>
     /// Indicates whether the current object is equal to another object of the same type.
@@ -978,7 +1143,17 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// </returns>
     /// <param name="other">An object to compare with this object.</param>
     public readonly bool Equals(Model other)
-        => other is not null && Degrees.Equals(other.Degrees);
+        => other is not null && CompareTo((IAngle<T>)other) == 0;
+
+    /// <summary>
+    /// Indicates whether the current object is equal to another object of the same type.
+    /// </summary>
+    /// <returns>
+    /// true if the current object is equal to the <paramref name="other"/> parameter; otherwise, false.
+    /// </returns>
+    /// <param name="other">An object to compare with this object.</param>
+    public readonly bool Equals(IAngle<T> other)
+        => other is not null && CompareTo(other) == 0;
 
     /// <summary>
     /// Indicates whether the current object is equal to another object of the same type.
@@ -988,7 +1163,7 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// </returns>
     /// <param name="other">An object to compare with this object.</param>
     public readonly bool Equals(IAngle other)
-        => other is not null && double.CreateChecked(Degrees).Equals(other.Degrees);
+        => other is not null && CompareTo(other) == 0;
 
     /// <summary>
     /// Indicates whether the current object is equal to another object of the same type.
@@ -998,7 +1173,7 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// </returns>
     /// <param name="other">An object to compare with this object.</param>
     public readonly bool Equals(double other)
-        => Degrees.Equals(other);
+        => CompareTo(other) == 0;
 
     /// <summary>
     /// Indicates whether the current object is equal to another object of the same type.
@@ -1008,7 +1183,7 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// </returns>
     /// <param name="other">An object to compare with this object.</param>
     public readonly bool Equals(decimal other)
-        => Degrees.Equals(other);
+        => CompareTo(other) == 0;
 
     /// <summary>
     /// Indicates whether the current object is equal to another object of the same type.
@@ -1018,7 +1193,7 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// </returns>
     /// <param name="other">An object to compare with this object.</param>
     public readonly bool Equals(int other)
-        => Degrees.Equals(other);
+        => CompareTo(other) == 0;
 
     /// <summary>
     /// Pluses another value.
@@ -1059,142 +1234,144 @@ public readonly partial struct Angle<T> : IAngle<T>, IObjectRef<T>, IComparable,
     /// </summary>
     /// <returns>A System.String containing this angle.</returns>
     public readonly override string ToString()
-        => (IsNegative ? "-" : string.Empty) + new Angle<T>(AbsDegrees).ToAbsAngleString();
+        => FormatComponents(Degree, Arcminute, Arcsecond, IsNegative);
 
+    internal static T GetDegrees(bool negative, int degree, int minute, T second)
+        => (negative ? T.NegativeOne : T.One) * (T.CreateChecked(Math.Abs(degree)) + T.CreateChecked(Math.Abs(minute)) / T.CreateChecked(60) + T.Abs(second) / T.CreateChecked(3600));
 
-    internal static void AdaptValue(BoundaryOptions boundary, ref int degree, ref int minute, ref T second)
+    internal static bool AdaptValue(BoundaryOptions boundary, ref int degree, ref int minute, ref T second)
     {
-        if (boundary == null) return;
-        var max = boundary.MaxDegree;
-        if (max <= 0) throw new ArgumentOutOfRangeException(nameof(boundary), "MaxDegree should be greater than 0.");
+        var negative = degree < 0 || (degree == 0 && (minute < 0 || (minute == 0 && second < T.Zero)));
         var sixty = T.CreateChecked(60);
-        if (second >= sixty || second < T.Zero)
+        var magnitude = Math.Abs(degree);
+        var minutes = Math.Abs(minute);
+        second = T.Abs(second);
+        if (!T.IsFinite(second)) throw new OverflowException("The arcsecond component must be finite.");
+        var remainder = second % sixty;
+        minutes = checked(minutes + int.CreateChecked((second - remainder) / sixty));
+        second = remainder;
+        magnitude = checked(magnitude + minutes / 60);
+        minute = minutes % 60;
+
+        if (boundary != null)
         {
-            var m = int.CreateChecked(second) / 60;
-            second %= sixty;
-            if (second < T.Zero)
+            var max = boundary.MaxDegree;
+            if (max <= 0) throw new ArgumentOutOfRangeException(nameof(boundary), "MaxDegree should be greater than 0.");
+            var fraction = minute != 0 || second != T.Zero;
+            switch (boundary.RectifyMode)
             {
-                second += sixty;
-                m--;
-            }
-
-            minute += m;
-        }
-
-        if (minute >= 60 || minute < 0)
-        {
-            var d = minute / 60;
-            minute %= 60;
-            if (minute < 0)
-            {
-                minute += 60;
-                d--;
-            }
-
-            degree += d;
-        }
-
-        switch (boundary.RectifyMode)
-        {
-            case RectifyModes.Bounce:
-                {
-                    var len = max * 2;
+                case RectifyModes.Cycle:
+                    magnitude %= boundary.CanBeNegative ? checked(2 * max) : max;
                     if (!boundary.CanBeNegative)
                     {
-                        degree %= len;
-                        if (degree < 0) degree += len;
-                        if (degree < max) return;
-                        if (degree == max && minute == 0 && second == T.Zero) return;
-                        degree -= max;
-                        ReverseInDegree(ref degree, ref minute, ref second);
-                        return;
+                        if (negative && (magnitude != 0 || fraction))
+                            ReflectComponents(max, ref magnitude, ref minute, ref second);
+                        negative = false;
                     }
-
-                    degree %= len * 2;
-                    if (degree < max && degree > -max) return;
-                    var isPos = degree > 0;
-                    if (degree > max)
+                    else if (magnitude > max || (magnitude == max && (fraction || negative)))
                     {
-                        degree = len - degree;
-                        if (degree >= 0) ReverseInDegree(ref degree, ref minute, ref second);
-                        return;
+                        ReflectComponents(2 * max, ref magnitude, ref minute, ref second);
+                        negative = !negative;
                     }
-
-                    if (degree < max)
+                    break;
+                case RectifyModes.Bounce:
+                    magnitude %= checked((boundary.CanBeNegative ? 4 : 2) * max);
+                    if (!boundary.CanBeNegative) negative = false;
+                    else if (magnitude > 2 * max || (magnitude == 2 * max && fraction))
                     {
-                        degree = -len - degree;
-                        if (degree <= 0) ReverseInDegree(ref degree, ref minute, ref second);
-                        return;
+                        ReflectComponents(4 * max, ref magnitude, ref minute, ref second);
+                        negative = !negative;
                     }
+                    if (magnitude > max || (magnitude == max && (minute != 0 || second != T.Zero)))
+                        ReflectComponents(2 * max, ref magnitude, ref minute, ref second);
+                    break;
+                default:
+                    if ((!boundary.CanBeNegative && negative && (magnitude != 0 || fraction))
+                        || magnitude > max || (magnitude == max && fraction))
+                        throw new ArgumentOutOfRangeException(nameof(degree), "The angle is outside the specified boundary.");
+                    break;
+            }
+        }
 
-                    if (minute == 0 && second == T.Zero) return;
-                    degree += isPos ? -1 : 1;
-                    ReverseInDegree(ref degree, ref minute, ref second);
-                    return;
-                }
-            case RectifyModes.Cycle:
-                {
-                    if (!boundary.CanBeNegative)
-                    {
-                        degree %= max;
-                        if (degree >= 0) return;
-                        degree += max;
-                        ReverseInDegree(ref degree, ref minute, ref second);
-                        return;
-                    }
+        degree = negative ? -magnitude : magnitude;
+        return negative && (magnitude != 0 || minute != 0 || second != T.Zero);
+    }
 
-                    var len = max * 2;
-                    degree %= len;
-                    if (degree < max && degree > -max) return;
-                    var isPos = degree > 0;
-                    if (degree > max)
-                    {
-                        degree -= len;
-                        ReverseInDegree(ref degree, ref minute, ref second);
-                        return;
-                    }
+    private static string FormatComponents(int degree, int minute, T second, bool negative)
+        => (negative ? "-" : string.Empty) + AngleExtensions.FormatAbsAngle(degree, minute, second);
 
-                    if (degree < max)
-                    {
-                        degree += len;
-                        ReverseInDegree(ref degree, ref minute, ref second);
-                        return;
-                    }
+    private static void ReflectComponents(int limit, ref int degree, ref int minute, ref T second)
+    {
+        if (minute == 0 && second == T.Zero)
+        {
+            degree = limit - degree;
+            return;
+        }
 
-                    if (minute == 0 && second == T.Zero) return;
-                    degree = isPos ? -max : max;
-                    ReverseInDegree(ref degree, ref minute, ref second);
-                    return;
-                }
-            default:
-                {
+        degree = limit - degree - 1;
+        if (second == T.Zero)
+        {
+            minute = 60 - minute;
+        }
+        else
+        {
+            minute = 59 - minute;
+            second = T.CreateChecked(60) - second;
+            if (second >= T.CreateChecked(60))
+            {
+                second = T.Zero;
+                minute++;
+            }
+        }
 
-                    if (!boundary.CanBeNegative && degree < 0)
-                        throw new ArgumentOutOfRangeException(nameof(Degree), "Cannot be less than 0 degree.");
-                    var abs = Math.Abs(degree);
-                    if (abs > max || (abs == max && minute > 0 && second > T.Zero))
-                        throw new ArgumentOutOfRangeException(nameof(Degree), string.Format("Cannot be greater than {0} degrees.", boundary.MaxDegree));
-                    return;
-                }
+        if (minute == 60)
+        {
+            minute = 0;
+            degree++;
         }
     }
 
-    private static void ReverseInDegree(ref int degree, ref int minute, ref T second)
+    private static T NormalizeDegrees(T value, BoundaryOptions boundary)
     {
-        second = -second;
-        if (second < T.Zero)
+        if (boundary == null) return value;
+        if (boundary.MaxDegree <= 0) throw new ArgumentOutOfRangeException(nameof(boundary), "MaxDegree should be greater than 0.");
+        var max = T.CreateChecked(boundary.MaxDegree);
+        if (boundary.RectifyMode == RectifyModes.Cycle)
         {
-            second += T.CreateChecked(60);
-            minute++;
+            if (!boundary.CanBeNegative)
+            {
+                value %= max;
+                return value < T.Zero ? value + max : value;
+            }
+
+            var period = max * T.CreateChecked(2);
+            value %= period;
+            if (value > max) value -= period;
+            if (value <= -max) value += period;
+            return value;
         }
 
-        minute = -minute;
-        if (minute < 0)
+        if (boundary.RectifyMode == RectifyModes.Bounce)
         {
-            minute += 60;
-            if (degree > 0) degree--;
-            else degree++;
+            var twiceMax = max * T.CreateChecked(2);
+            if (!boundary.CanBeNegative)
+            {
+                value = T.Abs(value % twiceMax);
+                return value > max ? twiceMax - value : value;
+            }
+
+            var period = max * T.CreateChecked(4);
+            value %= period;
+            if (value > twiceMax) value -= period;
+            if (value < -twiceMax) value += period;
+            if (value > max) return twiceMax - value;
+            if (value < -max) return -twiceMax - value;
+            return value;
         }
+
+        if (value > max || value < (boundary.CanBeNegative ? -max : T.Zero))
+            throw new ArgumentOutOfRangeException(nameof(value), "The angle is outside the specified boundary.");
+        return value;
     }
 }
 #endif

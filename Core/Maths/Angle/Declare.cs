@@ -11,6 +11,7 @@
 using System;
 using System.Numerics;
 using Trivial.Reflection;
+using static Trivial.Maths.Angle;
 
 namespace Trivial.Maths;
 
@@ -40,7 +41,21 @@ public interface IAngle
     double Degrees { get; }
 }
 
+internal interface ISignedAngle
+{
+    bool IsNegative { get; }
+}
+
 #if !NETFRAMEWORK
+internal interface IAngleProjectionPrecision
+{
+    object ExactDegrees { get; }
+    object ExactArcsecond { get; }
+    int CompareToProjection();
+    string NumericTypeName { get; }
+}
+
+
 /// <summary>
 /// Angle.
 /// </summary>
@@ -58,6 +73,17 @@ public interface IAngle<T> : IAngle
     new T Degrees { get; }
 }
 #endif
+
+/// <summary>
+/// Angle model with boundary guard options.
+/// </summary>
+public interface IBoundaryAngle : IAngle
+{
+    /// <summary>
+    /// Gets the boundary options.
+    /// </summary>
+    BoundaryOptions Boundary { get; }
+}
 
 /// <summary>
 /// The struct of degree (angle).

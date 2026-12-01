@@ -253,8 +253,8 @@ class MathsVerb : CommandLine.BaseCommandVerb
         cli.WriteLine();
 
         // Location
-        var location = new Geography.Geolocation(new Geography.Latitude(148, 100, 17), new Geography.Longitude(120.5), 10);
-        cli.WriteLine("{0} {1} {2}", location.Latitude.Type, location.Longitude.Type, location.Latitude.Value);
+        var location = new Geography.Geolocation(new Angle(148, 100, 17), new Angle(120.5), 10);
+        cli.WriteLine("{0} {1} {2}", location.Latitude.GetLatitudeRegion(), location.Longitude.GetLongitudeRegion(), location.Latitude.Degrees);
         cli.WriteLine(location.ToString());
     }
 

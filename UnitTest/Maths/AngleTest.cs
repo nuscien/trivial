@@ -99,7 +99,6 @@ public class AngleTest
         Assert.IsFalse(fraction.IsPositive);
         Assert.IsFalse(fraction.IsZero);
         Assert.AreEqual("-0°30'", fraction.ToString());
-        Assert.AreEqual(fraction, Angle.Copy(fraction));
         Assert.AreNotEqual(new Angle(0.5), fraction);
         Assert.AreEqual(0, ((IComparable)fraction).CompareTo((object)new Angle(-0.5)));
         Assert.IsTrue(fraction.Equals((IAngle)new Angle.Model(-0.5)));
@@ -264,6 +263,150 @@ public class AngleTest
 
         var boundedNegative = new Angle<double>.Model(-10, new Angle.BoundaryOptions(360, false, Angle.RectifyModes.Cycle));
         Assert.AreEqual(350, boundedNegative.Degrees, 1e-12);
+    }
+
+    [TestMethod]
+    public void TestGenericAngleFractionalBoundaries()
+    {
+        var bounce = new Angle.BoundaryOptions(90, true, Angle.RectifyModes.Bounce);
+        var signedCycle = new Angle.BoundaryOptions(180, true, Angle.RectifyModes.Cycle);
+        var unsignedCycle = new Angle.BoundaryOptions(360, false, Angle.RectifyModes.Cycle);
+        var unsignedBounce = new Angle.BoundaryOptions(90, false, Angle.RectifyModes.Bounce);
+        var cases = new (Angle.BoundaryOptions Boundary, decimal Input, decimal Expected)[]
+        {
+            (bounce, -0.5m, -0.5m), (bounce, 0.5m, 0.5m),
+            (bounce, 90m, 90m), (bounce, -90m, -90m),
+            (bounce, 90.5m, 89.5m), (bounce, -90.5m, -89.5m),
+            (bounce, 179.5m, 0.5m), (bounce, -179.5m, -0.5m),
+            (bounce, 180.5m, -0.5m), (bounce, -180.5m, 0.5m),
+            (bounce, 450.5m, 89.5m), (bounce, -450.5m, -89.5m),
+            (signedCycle, 180m, 180m), (signedCycle, -180m, 180m),
+            (signedCycle, 180.5m, -179.5m), (signedCycle, -180.5m, 179.5m),
+            (signedCycle, 359.5m, -0.5m), (signedCycle, -359.5m, 0.5m),
+            (unsignedCycle, 360m, 0m), (unsignedCycle, -360m, 0m),
+            (unsignedCycle, -0.5m, 359.5m), (unsignedCycle, 360.5m, 0.5m),
+            (unsignedBounce, -90.5m, 89.5m), (unsignedBounce, 180.5m, 0.5m),
+            (signedCycle, 180.00000000000000000000000001m, -179.99999999999999999999999999m),
+            (bounce, 0.1234567890123456789012345678m, 0.1234567890123456789012345678m),
+        };
+        foreach (var (boundary, input, expected) in cases)
+        {
+            var angle = new Angle<decimal>(input, boundary);
+            var model = new Angle<decimal>.Model(input, boundary);
+            Assert.AreEqual(expected, angle.Degrees, $"struct {input}");
+            Assert.AreEqual(expected, model.Degrees, $"model {input}");
+            Assert.AreEqual(angle.Degree, model.Degree);
+            Assert.AreEqual(angle.Arcminute, model.Arcminute);
+            Assert.AreEqual(angle.Arcsecond, model.Arcsecond);
+            Assert.AreEqual(expected, model.Clone().Degrees);
+        }
+
+        Assert.AreEqual(-0.5m, new Angle<decimal>(180, 30, 0m, bounce).Degrees);
+        Assert.AreEqual(-0.5m, new Angle<decimal>.Model(180, 30, 0m, bounce).Degrees);
+        Assert.AreEqual(359.5m, new Angle<decimal>(0, -30, 0m, unsignedCycle).Degrees);
+        Assert.AreEqual(-179.5d, new Angle<double>(180.5d, signedCycle).Degrees, 1e-12);
+        Assert.AreEqual(89.5f, new Angle<float>(90.5f, bounce).Degrees, 1e-6f);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new Angle<decimal>(0m, new Angle.BoundaryOptions(0, true, Angle.RectifyModes.Cycle)));
+    }
+
+    [TestMethod]
+    public void TestGenericAngleModelBoundariesAndAtomicMutations()
+    {
+        var bounce = new Angle.BoundaryOptions(90, true, Angle.RectifyModes.Bounce);
+        var model = new Angle<decimal>.Model(89.5m, bounce);
+        model.Degree = 90;
+        Assert.AreEqual(89.5m, model.Degrees);
+        model.Arcminute = 45;
+        Assert.AreEqual(89.75m, model.Degrees);
+        model.Degree = 91;
+        Assert.AreEqual(88.25m, model.Degrees);
+        model.Degrees = 180.5m;
+        Assert.AreEqual(-0.5m, model.Degrees);
+        model.Arcminute = 45;
+        Assert.AreEqual(-0.75m, model.Degrees);
+        model.IsPositive = true;
+        Assert.AreEqual(0.75m, model.Degrees);
+        model.Arcsecond = 30m;
+        Assert.AreEqual(0.75m + 30m / 3600m, model.Degrees);
+        Assert.AreEqual(model.Degrees, model.Clone().Degrees);
+
+        var fraction = new Angle<decimal>.Model(0.5m);
+        fraction.Arcminute = -30;
+        Assert.AreEqual(-0.5m, fraction.Degrees);
+        fraction.Arcminute = -15;
+        Assert.AreEqual(0.25m, fraction.Degrees);
+        fraction.Degrees = 0.5m / 60m;
+        fraction.Arcsecond = -30m;
+        Assert.AreEqual(-0.5m / 60m, fraction.Degrees);
+        fraction.Arcsecond = -15m;
+        Assert.AreEqual(0.25m / 60m, fraction.Degrees);
+
+        var signedCycle = new Angle.BoundaryOptions(180, true, Angle.RectifyModes.Cycle);
+        var longitude = new Angle<decimal>.Model(179.5m, signedCycle);
+        longitude.Degree = 180;
+        Assert.AreEqual(-179.5m, longitude.Degrees);
+        longitude.Degrees = 179.5m;
+        longitude.Arcminute = 90;
+        Assert.AreEqual(-179.5m, longitude.Degrees);
+        longitude.Degrees = -179.999m;
+        longitude.Arcsecond = 60m;
+        Assert.IsTrue(longitude.Degrees > 0m);
+        Assert.AreEqual(new Angle<decimal>(-179m - 59m / 60m - 60m / 3600m, signedCycle).Degrees, longitude.Degrees);
+        var unsignedCycle = new Angle.BoundaryOptions(360, false, Angle.RectifyModes.Cycle);
+        var celestial = new Angle<decimal>.Model(0.5m, unsignedCycle);
+        celestial.Degree = -1;
+        Assert.AreEqual(358.5m, celestial.Degrees);
+        celestial.Degrees = -0.5m;
+        Assert.AreEqual(359.5m, celestial.Degrees);
+
+        var strict = new Angle.BoundaryOptions(90, false, Angle.RectifyModes.None);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new Angle<decimal>(-0.5m, strict));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new Angle<decimal>(90.5m, strict));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new Angle<decimal>(90, 0, 1m, strict));
+        var bounded = new Angle<decimal>.Model(90m, strict);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => bounded.Arcminute = 1);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => bounded.Arcsecond = 1m);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => bounded.Degree = 91);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => bounded.Degrees = -0.5m);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => bounded.IsPositive = false);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => bounded.Degrees = decimal.MaxValue);
+        var unbounded = new Angle<decimal>.Model(12.5m);
+        Assert.ThrowsExactly<OverflowException>(() => unbounded.Degrees = decimal.MaxValue);
+        Assert.AreEqual(12.5m, unbounded.Degrees);
+        Assert.AreEqual(12, unbounded.Degree);
+        Assert.AreEqual(30, unbounded.Arcminute);
+        Assert.AreEqual(90m, bounded.Degrees);
+        Assert.AreEqual(90, bounded.Degree);
+        Assert.AreEqual(0, bounded.Arcminute);
+        Assert.AreEqual(0m, bounded.Arcsecond);
+        Assert.IsTrue(bounded.IsPositive);
+        Assert.AreEqual(90m, bounded.Clone().Degrees);
+    }
+
+    [TestMethod]
+    public void TestGenericAngleFormattingAndClonePreserveSeconds()
+    {
+        var boundary = new Angle.BoundaryOptions(90, true, Angle.RectifyModes.Bounce);
+        const decimal seconds = 0.0000000000000000000000000001m;
+        var angle = new Angle<decimal>(-12, 30, seconds, boundary);
+        var model = new Angle<decimal>.Model(-12, 30, seconds, boundary);
+        var clone = model.Clone();
+        var expected = $"-12°30'{seconds}\"";
+        Assert.AreEqual(-12.5m, angle.Degrees);
+        Assert.AreEqual(expected, angle.ToString());
+        Assert.AreEqual(expected, model.ToString());
+        Assert.AreEqual(expected, clone.ToString());
+        Assert.AreEqual(seconds, clone.Arcsecond);
+        Assert.AreEqual(model.Degrees, clone.Degrees);
+        Assert.AreSame(boundary, clone.Boundary);
+        clone.Degrees = 1m;
+        Assert.AreEqual(expected, model.ToString());
+
+        var fraction = new Angle<double>.Model(0, -30, 0.000001d);
+        Assert.AreEqual($"-0°30'{0.000001d}\"", fraction.ToString());
+        Assert.AreEqual(fraction.ToString(), fraction.Clone().ToString());
+        var asFloat = new Angle<float>(12, 30, 0.000001f);
+        Assert.AreEqual($"12°30'{0.000001f}\"", asFloat.ToString());
     }
 
     [TestMethod]
